@@ -117,7 +117,7 @@ class _LivingWindowState extends ConsumerState<LivingWindow>
             final w = constraints.maxWidth;
             final h = constraints.maxHeight;
             if (w <= 0 || h <= 0) return const SizedBox.shrink();
-            return Stack(
+            final Widget stack = Stack(
               fit: StackFit.expand,
               clipBehavior: Clip.none,
               children: [
@@ -142,6 +142,25 @@ class _LivingWindowState extends ConsumerState<LivingWindow>
                   child: widget.child,
                 ),
               ],
+            );
+            // ZM 54 (B4): rounded frame + top/bottom fade on the whole seat.
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(36),
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.white,
+                    Colors.white,
+                    Colors.transparent,
+                  ],
+                  stops: [0.0, 0.10, 0.86, 1.0],
+                ).createShader(rect),
+                child: stack,
+              ),
             );
           },
         ),

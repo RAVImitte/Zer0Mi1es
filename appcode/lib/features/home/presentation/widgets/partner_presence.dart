@@ -24,7 +24,8 @@ import 'love_note_cloud.dart';
 import 'room_wall_note.dart';
 import '../../../voice_drop/presentation/voice_play_chip.dart';
 
-const kHomeWallNoteSlot = 92.0;
+// ZM 54 (A2): taller wall-note slot to fit the bigger question letter.
+const kHomeWallNoteSlot = 176.0;
 
 class PartnerPresence extends ConsumerWidget {
   const PartnerPresence({super.key, this.seatsKey});
