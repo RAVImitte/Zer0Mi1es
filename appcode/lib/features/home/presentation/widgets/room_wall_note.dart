@@ -85,7 +85,8 @@ class RoomWallNote extends ConsumerWidget {
                           const SizedBox(height: 8),
                           Text(
                             body,
-                            maxLines: 2,
+                            // ZM 54 (A2): show more of the daily question.
+                            maxLines: 5,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: Theme.of(context)
