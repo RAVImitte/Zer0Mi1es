@@ -14,7 +14,7 @@ Paired Home always shows both layered puppets with live mood, sleep, and love-dr
 
 ## Requirements
 
-1. **Two seats**: Left = not bunny, right = bunny. Labels You vs partner first/full name. Unpaired opposite seat is Pair.
+1. **Two seats**: Left = you, right = your partner, on every screen and the widget. Labels You vs partner first/full name. Unpaired opposite seat is Pair.
    - Acceptance: Two `LayeredPersonAvatar`s when paired; one Pair affordance when not
 
 2. **Moods**: Sheet is 2×3: Happy, Excited, Tired, Sad, Angry, Devastated. Writes `moods.mood`.

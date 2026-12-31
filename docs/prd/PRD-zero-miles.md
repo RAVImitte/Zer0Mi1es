@@ -51,7 +51,7 @@ See [V2](../releases/V2.md) and [SPEC-home-presence](../specs/SPEC-home-presence
 - Compact talk banner + reply expiry
 - Angry mood (Overwhelmed maps to Angry)
 - Android presence widget (no talk, no kisses)
-- Voice drops (≤15s, 24h) and persisted canvas strokes
+- Voice drops (≤15s, 24h unless starred) and persisted canvas strokes
 - Sanctuary lighting (dawn / day / dusk / night)
 - No `AvatarViewModel` / `watchPartnerEvents`
 

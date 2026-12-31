@@ -1,6 +1,6 @@
 # SPEC: Android widget
 
-**Status:** As built on `UI-experiment`
+**Status:** As built
 **ADRs:** [0012](../adr/0012-widget-that-does-things.md), [0008](../adr/0008-android-widget-no-talk.md), [0009](../adr/0009-android-ios-only.md)
 
 ## Goal
