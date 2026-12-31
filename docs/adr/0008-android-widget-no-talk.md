@@ -1,5 +1,5 @@
 ---
-status: Accepted
+status: Accepted, partly replaced by ADR-0012
 ---
 
 # ADR-0008 Android widget is a presence snapshot, never talk or kisses

@@ -2,12 +2,10 @@
 
 Flutter client for Zero Miles. Android and iOS only.
 
-```bash
-flutter run
-```
-
-Pass Supabase secrets at build time:
+The server address and publishable key are passed in at build time from
+`.env`. Run from this folder:
 
 ```bash
-flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+flutter run --dart-define-from-file=.env
+flutter build apk --release --dart-define-from-file=.env
 ```

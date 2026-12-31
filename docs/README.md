@@ -29,6 +29,8 @@ docs/
 | [guides/ui-ux.md](guides/ui-ux.md) | Visual / Home UX |
 | [releases/V2.md](releases/V2.md) | What shipped in V2 |
 | [releases/V3.md](releases/V3.md) | What shipped in V3 |
+| [../DESIGN.md](../DESIGN.md) and [ADR 0011](adr/0011-side-by-side-home.md) | The side-by-side redesign (`UI-experiment` only) |
+| [ADR 0012](adr/0012-widget-that-does-things.md) and [the widget spec](specs/SPEC-android-widget.md) | The new Android widget (`UI-experiment` only) |
 | [gsd/GSD.md](gsd/GSD.md) | GSD operator playbook |
 
 Precedence if they disagree: **ADR > SPEC > PRD > guide**.
