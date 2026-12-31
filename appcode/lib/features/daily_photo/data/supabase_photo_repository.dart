@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -77,6 +78,10 @@ class SupabasePhotoRepository implements PhotoRepository {
   Future<String> getSignedUrl(String path) {
     return _client.storage.from('photos').createSignedUrl(path, 60 * 60);
   }
+
+  @override
+  Future<Uint8List> download(String path) =>
+      _client.storage.from('photos').download(path);
 
   @override
   Future<bool> hasPartnerUploadedPhoto(String coupleId) async {

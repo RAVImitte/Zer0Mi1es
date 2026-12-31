@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../figure/domain/figure.dart';
+import '../../../figure/domain/figure_pose.dart';
+import '../../../figure/presentation/figure_painter.dart';
 
 /// The drawing printed on a kiss, hug, sorry or promise card.
 class GestureArt extends StatelessWidget {
@@ -100,60 +102,34 @@ class GesturePainter extends CustomPainter {
     );
   }
 
+  /// The two of them as they are drawn everywhere else, from the waist up.
   void _hug(Canvas canvas) {
-    void person(Figure figure, Clothes clothes, {required bool right}) {
-      double x(double v) => right ? 150 - v : v;
-      _shape(
-        canvas,
-        Path()
-          ..moveTo(x(12), 148)
-          ..lineTo(x(12), 98)
-          ..quadraticBezierTo(x(12), 66, x(44), 66)
-          ..lineTo(x(62), 66)
-          ..quadraticBezierTo(x(86), 66, x(86), 96)
-          ..lineTo(x(86), 148)
-          ..close(),
-        clothes.top,
-      );
-      final head = Offset(x(56), 44);
-      _shape(
-        canvas,
-        Path()..addOval(Rect.fromCircle(center: head, radius: 24)),
-        figure.skinTone,
-      );
-      if (figure.hair != HairStyle.bald) {
-        canvas.save();
-        canvas.clipPath(
-            Path()..addOval(Rect.fromCircle(center: head, radius: 26)));
-        _shape(
-          canvas,
-          Path()
-            ..moveTo(x(28), 48)
-            ..quadraticBezierTo(x(34), 34, x(82), 32)
-            ..lineTo(x(82), 10)
-            ..lineTo(x(28), 10)
-            ..close(),
-          figure.hairTone,
+    FigureArt art(Figure figure, Clothes clothes) => FigureArt(
+          figure: figure.copyWith(held: HeldThing.nothing),
+          clothes: clothes,
+          mood: FaceMood.happy,
+          pose: const FigurePose(wrap: 1, tilt: 0.1, blush: 1),
         );
-        canvas.restore();
-        canvas.drawCircle(head, 24, _line());
-      }
+    final mine = art(me, myClothes), theirs = art(partner, partnerClothes);
+    const scale = 0.68, apart = 43.0;
+    void half(bool right, void Function() draw) {
+      canvas.save();
+      canvas.translate(75, 150);
+      canvas.scale(right ? scale : -scale, scale);
+      canvas.translate(apart - FigureArt.feet.dx, -222);
+      draw();
+      canvas.restore();
     }
 
-    void arm(Clothes clothes, {required bool right}) {
-      double x(double v) => right ? 150 - v : v;
-      final y = right ? 18.0 : 0.0;
-      final path = Path()
-        ..moveTo(x(30), 104 + y)
-        ..quadraticBezierTo(x(66), 124 + y, x(112), 106 + y);
-      canvas.drawPath(path, _line(23));
-      canvas.drawPath(path, _line(15)..color = clothes.top);
-    }
-
-    person(partner, partnerClothes, right: false);
-    person(me, myClothes, right: true);
-    arm(partnerClothes, right: false);
-    arm(myClothes, right: true);
+    canvas.save();
+    canvas.clipRect(const Rect.fromLTWH(-20, -20, 190, 170));
+    half(true,
+        () => theirs.paint(canvas, innerArm: false, shadow: false, feelings: false));
+    half(false,
+        () => mine.paint(canvas, innerArm: false, shadow: false, feelings: false));
+    half(true, () => theirs.paintInnerArm(canvas));
+    half(false, () => mine.paintInnerArm(canvas));
+    canvas.restore();
   }
 
   /// A flower that has dropped its head, still being offered.
@@ -210,10 +186,10 @@ class GesturePainter extends CustomPainter {
 
     const a = Offset(53, 75);
     const b = Offset(97, 75);
-    ring(a, partnerClothes.top);
-    ring(b, myClothes.top);
+    ring(a, myClothes.top);
+    ring(b, partnerClothes.top);
     // Redraw the piece of the first loop that passes over the second.
-    ring(a, partnerClothes.top, from: 0.35, sweep: 1.0);
+    ring(a, myClothes.top, from: 0.35, sweep: 1.0);
   }
 
   @override

@@ -45,12 +45,36 @@ List<AwayDrop> groupDrops(List<AwayDrop> drops) {
 }
 
 class LoveDropMessage {
-  const LoveDropMessage(this.type, this.message, {this.emoji, this.senderId});
+  const LoveDropMessage(
+    this.type,
+    this.message, {
+    this.emoji,
+    this.senderId,
+    this.createdAt,
+  });
 
   final String type;
   final String? message;
   final String? emoji;
   final String? senderId;
+
+  /// By the server's clock.
+  final DateTime? createdAt;
+}
+
+/// A note kept in the box.
+class KeptNote {
+  const KeptNote({
+    required this.text,
+    required this.mine,
+    required this.createdAt,
+    this.emoji,
+  });
+
+  final String text;
+  final bool mine;
+  final String? emoji;
+  final DateTime createdAt;
 }
 
 class LatestLoveNote {

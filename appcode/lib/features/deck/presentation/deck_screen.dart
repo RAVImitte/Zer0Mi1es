@@ -7,158 +7,233 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radii.dart';
+import '../../../core/time/clock_provider.dart';
 import '../../../core/utils/clock_text.dart';
 import '../../../core/utils/names.dart';
 import '../../../core/widgets/deck_button.dart';
 import '../../../core/widgets/play_card.dart';
-import '../../../core/widgets/stock_row.dart';
 import '../../../core/widgets/table_page.dart';
-import '../../canvas/presentation/card_back.dart';
 import '../../couple/data/supabase_couple_repository.dart';
 import '../../figure/domain/figure.dart';
 import '../../figure/presentation/figure_painter.dart';
+import '../../meetings/meeting.dart';
+import '../../meetings/meeting_cards.dart';
+import '../../meetings/meeting_repository.dart';
 import '../../people/data/people.dart';
 import '../../today/presentation/widgets/photo_sheets.dart';
 import '../data/deck_repository.dart';
+import '../domain/highlight.dart';
 import '../domain/kept_day.dart';
+import 'memory_cards.dart';
+import 'pile.dart';
 
-class DeckScreen extends ConsumerStatefulWidget {
+const _tiles = SliverGridDelegateWithMaxCrossAxisExtent(
+  maxCrossAxisExtent: 240,
+  mainAxisSpacing: 12,
+  crossAxisSpacing: 12,
+  mainAxisExtent: 172,
+);
+
+/// Every visit, and every day they both answered: the best one large, the rest
+/// by month.
+class DeckScreen extends ConsumerWidget {
   const DeckScreen({super.key});
 
   @override
-  ConsumerState<DeckScreen> createState() => _DeckScreenState();
-}
-
-class _DeckScreenState extends ConsumerState<DeckScreen> {
-  final _random = Random();
-  KeptDay? _drawn;
-  bool _up = false;
-
-  /// Turn the old card down, then turn a different one up.
-  Future<void> _draw(List<KeptDay> days) async {
-    HapticFeedback.mediumImpact();
-    if (_up) {
-      setState(() => _up = false);
-      await Future<void>.delayed(
-          AppMotion.reduced(context) ? AppMotion.fast : AppMotion.flip);
-      if (!mounted) return;
-    }
-    final others = days.where((d) => d.date != _drawn?.date).toList();
-    final pool = others.isEmpty ? days : others;
-    setState(() {
-      _drawn = pool[_random.nextInt(pool.length)];
-      _up = true;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final deck = ref.watch(deckProvider);
     final partner = firstName(ref.watch(partnerNameProvider).value);
     final days = deck.value;
     if (days == null) {
       return TablePage(
-        title: 'Your days',
+        title: 'Memories',
         child: deck.hasError
             ? TableMessage.failed(
-                title: 'Your days didn’t load',
+                title: 'Your memories didn’t load',
                 onRetry: () => ref.invalidate(deckProvider),
               )
-            : const TableLoading(label: 'Loading your days'),
+            : const TableLoading(label: 'Loading your memories'),
       );
     }
-    if (days.isEmpty) {
+    final meetings = ref.watch(meetingsProvider).value ?? const <Meeting>[];
+    if (days.isEmpty && meetings.isEmpty) {
       return const TablePage(
-        title: 'Your days',
+        title: 'Memories',
         child: TableMessage(
-          title: 'No days yet',
+          title: 'No memories yet',
           body: 'When you both answer a question, that day is kept here.',
         ),
       );
     }
-    final text = Theme.of(context).textTheme;
-    final drawn = _drawn;
+    final best = highlightOf(days, ref.watch(nowProvider));
+    final count = days.length + meetings.length;
+    final months = <String, List<KeptDay>>{};
+    for (final day in days) {
+      (months[monthText(day.date)] ??= []).add(day);
+    }
+    void open(KeptDay day, {List<KeptDay>? surprise}) =>
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                DayPage(day: day, partner: partner, surprise: surprise),
+          ),
+        );
+    Widget heading(String words, {double top = 24}) => SliverPadding(
+      padding: EdgeInsets.fromLTRB(20, top, 20, 10),
+      sliver: SliverToBoxAdapter(child: SectionTitle(words)),
+    );
     return TablePage(
-      title: 'Your days',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 400,
-            child: FlipCard(
-              faceUp: _up && drawn != null,
-              front: drawn == null
-                  ? const SizedBox.shrink()
-                  : SizedBox.expand(
-                      child: PlayCard(
-                        padding: EdgeInsets.zero,
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(18),
-                          child: DayDetails(day: drawn, partner: partner),
+      title: count == 1 ? '1 memory' : '$count memories',
+      scroll: false,
+      footer: days.length < 2
+          ? null
+          : DeckButton(
+              label: 'Surprise us with a day',
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                open(days[Random().nextInt(days.length)], surprise: days);
+              },
+            ),
+      child: CustomScrollView(
+        slivers: [
+          if (meetings.isNotEmpty) ...[
+            heading('When you met', top: 6),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: meetings.length == 1
+                  ? SliverToBoxAdapter(
+                      child: FromPile(
+                        index: 0,
+                        child: MeetingHero(
+                          meeting: meetings.first,
+                          partner: partner,
+                        ),
+                      ),
+                    )
+                  : SliverGrid.builder(
+                      gridDelegate: _tiles,
+                      itemCount: meetings.length,
+                      itemBuilder: (context, i) => FromPile(
+                        index: i,
+                        child: MeetingTile(
+                          meeting: meetings[i],
+                          partner: partner,
                         ),
                       ),
                     ),
-              back: Center(
-                child: AspectRatio(
-                  aspectRatio: kCardAspect,
-                  child: Semantics(
-                    label: 'Open a day',
-                    button: true,
-                    onTap: () => _draw(days),
-                    child: GestureDetector(
-                      onTap: () => _draw(days),
-                      child: const CardBack(radius: AppRadii.card),
-                    ),
+            ),
+          ],
+          if (best != null) ...[
+            heading(best.why, top: meetings.isEmpty ? 6 : 24),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: FromPile(
+                  index: meetings.length,
+                  child: MemoryHero(
+                    day: best.day,
+                    partner: partner,
+                    onTap: () => open(best.day),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-          DeckButton(
-            label: _up ? 'Surprise us again' : 'Surprise us with a day',
-            onPressed: days.length == 1 && _up ? null : () => _draw(days),
-          ),
-          const SizedBox(height: 32),
-          Text(days.length == 1 ? '1 day kept' : '${days.length} days kept',
-              style: text.titleLarge?.copyWith(color: AppColors.onTable)),
-          const SizedBox(height: 12),
-          PlayCard(
-            padding: EdgeInsets.zero,
-            child: ListView.builder(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: days.length,
-              itemBuilder: (context, i) => StockRow(
-                label: days[i].question,
-                detail: dayText(days[i].date),
-                last: i == days.length - 1,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => DayPage(day: days[i], partner: partner),
+          ],
+          for (final MapEntry(key: month, value: kept) in months.entries) ...[
+            heading(month),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverGrid.builder(
+                gridDelegate: _tiles,
+                itemCount: kept.length,
+                itemBuilder: (context, i) => FromPile(
+                  index: meetings.length + 1 + i,
+                  child: MemoryTile(
+                    day: kept[i],
+                    partner: partner,
+                    onTap: () => open(kept[i]),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 28)),
         ],
       ),
     );
   }
 }
 
-class DayPage extends StatelessWidget {
-  const DayPage({super.key, required this.day, required this.partner});
+/// A heading straight on the table, with something small to tap beside it.
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.words, {super.key, this.action, this.onAction});
+
+  final String words;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Semantics(
+          header: true,
+          child: Text(
+            words,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(color: AppColors.onTable),
+          ),
+        ),
+      ),
+      if (action != null) DeckLink(label: action!, onPressed: onAction),
+    ],
+  );
+}
+
+/// One day in full. With [surprise], another can follow.
+class DayPage extends StatefulWidget {
+  const DayPage({
+    super.key,
+    required this.day,
+    required this.partner,
+    this.surprise,
+  });
 
   final KeptDay day;
   final String partner;
+  final List<KeptDay>? surprise;
+
+  @override
+  State<DayPage> createState() => _DayPageState();
+}
+
+class _DayPageState extends State<DayPage> {
+  late var _day = widget.day;
+
+  void _another() {
+    HapticFeedback.mediumImpact();
+    final others = [
+      for (final day in widget.surprise!)
+        if (day.date != _day.date) day,
+    ];
+    setState(() => _day = others[Random().nextInt(others.length)]);
+  }
 
   @override
   Widget build(BuildContext context) => TablePage(
-        title: dayText(day.date),
-        child: PlayCard(child: DayDetails(day: day, partner: partner)),
-      );
+    title: dayText(_day.date),
+    footer: (widget.surprise?.length ?? 0) < 2
+        ? null
+        : DeckButton(label: 'Another one', onPressed: _another),
+    child: AnimatedSwitcher(
+      duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.base,
+      child: PlayCard(
+        key: ValueKey(_day.date),
+        child: DayDetails(day: _day, partner: widget.partner),
+      ),
+    ),
+  );
 }
 
 class DayDetails extends ConsumerWidget {
@@ -195,16 +270,16 @@ class DayDetails extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(day.question, style: text.headlineMedium),
         const SizedBox(height: 18),
-        side(partner, day.partnerAnswer, day.myGuess, 'You'),
-        const SizedBox(height: 16),
         side('You', day.myAnswer, day.partnerGuess, partner),
+        const SizedBox(height: 16),
+        side(partner, day.partnerAnswer, day.myGuess, 'You'),
         if (day.myPhoto != null && day.partnerPhoto != null) ...[
           const SizedBox(height: 18),
           Row(
             children: [
               for (final (i, (path, label)) in [
-                (day.partnerPhoto!, '$partner’s photo'),
                 (day.myPhoto!, 'Your photo'),
+                (day.partnerPhoto!, '$partner’s photo'),
               ].indexed) ...[
                 if (i > 0) const SizedBox(width: 10),
                 Expanded(
@@ -232,8 +307,8 @@ class DayDetails extends ConsumerWidget {
           Row(
             children: [
               for (final (name, clothes) in [
-                (partner, day.partnerClothes!),
                 ('You', day.myClothes!),
+                (partner, day.partnerClothes!),
               ])
                 Expanded(
                   child: Column(

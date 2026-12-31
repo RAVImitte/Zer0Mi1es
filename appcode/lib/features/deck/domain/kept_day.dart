@@ -29,4 +29,6 @@ class KeptDay {
   final String? partnerPhoto;
   final Clothes? myClothes;
   final Clothes? partnerClothes;
+
+  bool get hasPhotos => myPhoto != null && partnerPhoto != null;
 }

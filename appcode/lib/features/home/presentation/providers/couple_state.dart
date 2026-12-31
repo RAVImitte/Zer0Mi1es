@@ -11,6 +11,7 @@ import '../../../connection/data/supabase_connection_repository.dart';
 import '../../../connection/domain/love_drop_message.dart';
 import '../../../auth/data/supabase_auth_repository.dart';
 import '../../../couple/data/supabase_couple_repository.dart';
+import '../../home_memory.dart';
 import 'home_providers.dart';
 import 'partner_status_provider.dart';
 
@@ -362,7 +363,10 @@ class CardMoodNotifier extends Notifier<CardMoods> {
 
   CardMoods _fromStatus() {
     final status =
-        ref.read(partnerStatusProvider).unwrapPrevious().asData?.value;
+        ref.read(partnerStatusProvider).unwrapPrevious().asData?.value ??
+            ref.read(homeMemoryProvider.notifier).lastStatus(
+                ref.read(currentUserIdProvider),
+                ref.read(activeCoupleIdProvider).value);
     SeatNote? live(SeatNote? note) =>
         note == null || note.isExpired || note.hidden ? null : note;
     return CardMoods(

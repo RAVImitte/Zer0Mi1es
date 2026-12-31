@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
@@ -20,12 +22,11 @@ import '../../../core/widgets/play_card.dart';
 import '../../../core/widgets/table_page.dart';
 import '../../couple/data/supabase_couple_repository.dart';
 import '../data/supabase_voice_repository.dart';
-import '../domain/voice_drop.dart';
+import '../../pet/pet_repository.dart';
 import 'providers/voice_providers.dart';
+import 'voice_player.dart';
 
 const _limit = Duration(seconds: 15);
-
-String _clock(int ms) => '0:${(ms / 1000).ceil().toString().padLeft(2, '0')}';
 
 /// Opens this app's page in the phone's settings.
 Future<bool> openPhoneSettings() async {
@@ -45,134 +46,25 @@ class VoiceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
     final partner = firstName(ref.watch(partnerNameProvider).value);
-    final voices = ref.watch(partnerVoicesProvider);
+    final fresh = ref.watch(newVoiceCountProvider);
     return TablePage(
       title: 'Voice notes',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           VoiceRecorder(partner: partner),
-          const SizedBox(height: 34),
-          Text('From $partner',
-              style: text.titleLarge?.copyWith(color: AppColors.onTable)),
-          const SizedBox(height: 12),
-          if (voices.hasError && !voices.hasValue)
-            TableMessage.failed(
-              title: 'Voice notes didn’t load',
-              onRetry: () => ref.invalidate(partnerVoicesProvider),
-            )
-          else if (!voices.hasValue)
-            const TableLoading(label: 'Loading voice notes')
-          else if (voices.value!.isEmpty)
-            Text(
-              'Nothing right now. Voice notes last 24 hours.',
-              style: text.bodyLarge?.copyWith(color: AppColors.onTableSoft),
-            )
-          else
-            for (final voice in voices.value!) ...[
-              _VoiceRow(key: ValueKey(voice.id), voice: voice),
-              const SizedBox(height: 10),
-            ],
+          const SizedBox(height: 26),
+          DeckButton(
+            label: fresh == 0
+                ? 'Open your box'
+                : fresh == 1
+                    ? 'Hear 1 new voice note'
+                    : 'Hear $fresh new voice notes',
+            kind: DeckButtonKind.onTable,
+            onPressed: () => context.push(AppRoutes.box),
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _VoiceRow extends ConsumerStatefulWidget {
-  const _VoiceRow({super.key, required this.voice});
-
-  final VoiceDrop voice;
-
-  @override
-  ConsumerState<_VoiceRow> createState() => _VoiceRowState();
-}
-
-class _VoiceRowState extends ConsumerState<_VoiceRow> {
-  AudioPlayer? _player;
-  StreamSubscription<PlayerState>? _states;
-  bool _playing = false;
-  bool _loading = false;
-
-  @override
-  void dispose() {
-    _states?.cancel();
-    _player?.dispose();
-    super.dispose();
-  }
-
-  Future<void> _toggle() async {
-    if (_playing) {
-      await _player?.stop();
-      if (mounted) setState(() => _playing = false);
-      return;
-    }
-    setState(() => _loading = true);
-    try {
-      final player = _player ??= AudioPlayer();
-      _states ??= player.playerStateStream.listen((state) {
-        if (state.processingState == ProcessingState.completed && mounted) {
-          setState(() => _playing = false);
-        }
-      });
-      await player.setUrl(await ref
-          .read(voiceRepositoryProvider)
-          .signedUrl(widget.voice.storagePath));
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _playing = true;
-      });
-      unawaited(ref.read(heardVoicesProvider.notifier).heard(widget.voice.id));
-      unawaited(player.play());
-    } catch (e) {
-      debugPrint('voice did not play: $e');
-      if (!mounted) return;
-      setState(() => _loading = false);
-      notify(context, 'That didn’t play. Check your connection and try again.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final heard =
-        ref.watch(heardVoicesProvider).contains(widget.voice.id);
-    final left = widget.voice.expiresAt.difference(DateTime.now()).inHours;
-    final length = _clock(widget.voice.durationMs);
-    return Semantics(
-      button: true,
-      label: '${_playing ? 'Stop' : 'Play'} voice note, $length'
-          '${heard ? '' : ', new'}',
-      excludeSemantics: true,
-      onTap: _loading ? null : _toggle,
-      child: PlayCard(
-        radius: AppRadii.control,
-        color: heard ? AppColors.stock : AppColors.sun,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        onTap: _loading ? null : _toggle,
-        child: Row(
-          children: [
-            SizedBox.square(
-              dimension: 28,
-              child: _loading
-                  ? const CircularProgressIndicator(
-                      strokeWidth: 3, color: AppColors.ink)
-                  : Icon(_playing ? AppIcons.stop : AppIcons.play, size: 28),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(heard ? length : '$length, new',
-                  style: text.labelLarge),
-            ),
-            Text(
-              left < 1 ? 'Gone within the hour' : 'Gone in $left h',
-              style: text.labelMedium,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -365,6 +257,7 @@ class _VoiceRecorderState extends ConsumerState<VoiceRecorder> {
       await ref.read(voiceRepositoryProvider).send(
           coupleId: id, file: File(path), durationMs: _ms.clamp(1, 15000));
       if (!mounted) return;
+      ref.invalidate(petProvider);
       _again();
       notify(context, 'Voice note sent to ${widget.partner}.');
     } catch (e) {
@@ -473,9 +366,10 @@ class _VoiceRecorderState extends ConsumerState<VoiceRecorder> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Your voice note, ${_clock(_ms)}', style: text.titleLarge),
+          Text('Your voice note, ${voiceLength(_ms)}', style: text.titleLarge),
           const SizedBox(height: 6),
-          Text('It’s gone 24 hours after you send it.',
+          Text(
+              'It’s gone after 24 hours, unless ${widget.partner} stars it.',
               style: text.bodyMedium?.copyWith(color: AppColors.inkSoft)),
           const SizedBox(height: 18),
           DeckButton(

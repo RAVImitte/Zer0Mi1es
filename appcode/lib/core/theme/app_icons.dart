@@ -49,5 +49,15 @@ abstract final class AppIcons {
   static IconData get bell => PhosphorIconsRegular.bell;
   static IconData get turn => PhosphorIconsRegular.arrowsClockwise;
   static IconData get chevron => PhosphorIconsRegular.caretRight;
+  static IconData get star => PhosphorIconsRegular.star;
+  static IconData get crown => PhosphorIconsRegular.crown;
+  static IconData get promise => PhosphorIconsRegular.handshake;
+  static IconData get sticker => PhosphorIconsRegular.sticker;
+  static IconData get book => PhosphorIconsRegular.bookOpen;
   static IconData get help => PhosphorIconsRegular.question;
+  static IconData get clock => PhosphorIconsRegular.clock;
+  static IconData get dates => PhosphorIconsRegular.calendarHeart;
+  static IconData get cake => PhosphorIconsRegular.cake;
+  static IconData get party => PhosphorIconsRegular.confetti;
+  static IconData get pet => PhosphorIconsRegular.pawPrint;
 }

@@ -178,6 +178,8 @@ class SupabaseConnectionRepository implements ConnectionRepository {
                 payload.newRecord['message'] as String?,
                 emoji: payload.newRecord['emoji'] as String?,
                 senderId: payload.newRecord['sender_id'] as String?,
+                createdAt: DateTime.tryParse(
+                    '${payload.newRecord['created_at']}'),
               ));
             }
           },
@@ -221,6 +223,30 @@ class SupabaseConnectionRepository implements ConnectionRepository {
           emoji: row['emoji'] as String?,
           createdAt: DateTime.parse(row['created_at'] as String),
         ),
+    ];
+  }
+
+  @override
+  Future<List<KeptNote>> fetchNoteHistory(String coupleId) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return const [];
+    final rows = await _client
+        .from('love_drops')
+        .select('sender_id, message, emoji, created_at')
+        .eq('couple_id', coupleId)
+        .eq('type', 'Note')
+        .not('message', 'is', null)
+        .order('created_at', ascending: false)
+        .limit(200);
+    return [
+      for (final row in rows)
+        if ((row['message'] as String).trim().isNotEmpty)
+          KeptNote(
+            text: (row['message'] as String).trim(),
+            mine: row['sender_id'] == uid,
+            emoji: row['emoji'] as String?,
+            createdAt: DateTime.parse(row['created_at'] as String),
+          ),
     ];
   }
 

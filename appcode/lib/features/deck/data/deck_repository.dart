@@ -46,7 +46,7 @@ class DeckRepository {
           .gte('date', from),
       _client
           .from('daily_outfits')
-          .select('date, user_id, top_color, bottom_color')
+          .select('date, user_id, top_color, bottom_color, top_kind, bottom_kind')
           .eq('couple_id', coupleId)
           .gte('date', from),
     ).wait;

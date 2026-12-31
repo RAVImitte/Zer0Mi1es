@@ -53,6 +53,18 @@ class AwayDrops extends Notifier<List<AwayDrop>> {
     if (last != null) await _markSeen(last);
   }
 
+  /// A note that arrives while Home is open comes up like the others.
+  void addLive(AwayDrop drop) => state = [...state, drop];
+
+  /// One card was put away. Cards are dealt oldest first.
+  Future<void> putAway(AwayDrop drop) async {
+    state = [
+      for (final one in state)
+        if (!identical(one, drop)) one,
+    ];
+    await _markSeen(drop.createdAt);
+  }
+
   /// A card that arrived while the app was open counts as seen.
   Future<void> sawLive() => _markSeen(DateTime.now());
 

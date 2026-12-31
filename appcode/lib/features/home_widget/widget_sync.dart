@@ -20,7 +20,7 @@ import 'widget_snapshot.dart';
 final widgetSnapshotProvider = Provider.autoDispose<WidgetSnapshot?>((ref) {
   final coupleId = ref.watch(activeCoupleIdProvider.select((v) => v.value));
   final people = ref.watch(peopleProvider).value;
-  final today = ref.watch(todayStatusProvider);
+  final today = ref.watch(liveTodayProvider);
   final known = ref.watch(
     partnerStatusProvider.select((s) => s.unwrapPrevious().asData != null),
   );
@@ -39,11 +39,17 @@ final widgetSnapshotProvider = Provider.autoDispose<WidgetSnapshot?>((ref) {
     figure: ref.watch(partnerFigureProvider),
     clothes:
         ref.watch(partnerClothesProvider) ??
-        Clothes.defaultFor(ref.watch(partnerRoleProvider).value),
+        Clothes.defaultFor(
+          ref.watch(partnerRoleProvider).value,
+          ref.watch(partnerFigureProvider).gender,
+        ),
     myFigure: ref.watch(myFigureProvider),
     myClothes:
         ref.watch(myClothesProvider) ??
-        Clothes.defaultFor(ref.watch(myRoleProvider).value),
+        Clothes.defaultFor(
+          ref.watch(myRoleProvider).value,
+          ref.watch(myFigureProvider).gender,
+        ),
     visit: ref.watch(visitDateProvider).value,
     day: ref.watch(sharedDayProvider),
     question: pairStatus(today.question, opened: today.questionTurned),

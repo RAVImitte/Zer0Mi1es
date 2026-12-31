@@ -1,41 +1,47 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_icons.dart';
-import '../../../canvas/presentation/card_back.dart';
 import '../../../figure/domain/figure.dart';
 import '../../../figure/presentation/figure_painter.dart';
+import '../../../meetings/meeting.dart';
+import '../../../streaks/streak.dart';
 import '../../../today/presentation/providers/ritual_providers.dart';
 import '../home_copy.dart';
+import 'card_drawing.dart';
 import 'card_hand.dart';
 import 'gesture_art.dart';
+import 'stage_art.dart';
 
 /// Home's six cards, always in this order so a thumb learns where each one is.
 List<HandCard> homeCards({
   required TodayStatus? today,
   required Figure me,
   required Clothes myClothes,
-  required bool dressed,
   required Figure partner,
   required Clothes partnerClothes,
   String? theirMood,
   int newVoices = 0,
   int? daysLeft,
+  VisitStage visit = VisitStage.planned,
   Widget? myPhoto,
+  Widget? theirPhoto,
+  Streaks? streaks,
 }) {
   final love = loveOptions(theirMood);
-  final question = pairStatus(
+  final question = pairStage(
     today?.question,
     opened: today?.questionTurned ?? false,
   );
-  final photo = pairStatus(today?.photo, opened: today?.photoTurned ?? false);
-  final outfit = outfitStatus(today);
+  final photo = pairStage(today?.photo, opened: today?.photoTurned ?? false);
+  final outfit = outfitStage(today);
+  final theyPicked =
+      today?.outfit == PairState.theirs || today?.outfit == PairState.both;
   return [
     HandCard(
       id: 'love',
       label: 'Love',
-      status: 'Hold to send',
-      hint: 'Kiss, hug or sorry',
+      status: 'Pull up',
+      hint: 'Kiss, hug, sorry or promise',
       fill: AppColors.red,
       ink: Colors.white,
       choices: love,
@@ -53,11 +59,10 @@ List<HandCard> homeCards({
       id: 'message',
       label: 'Message',
       status: switch (newVoices) {
-        0 => 'Hold to pick',
-        1 => '1 new voice',
-        _ => '$newVoices new voices',
+        0 => 'Pull up',
+        _ => '$newVoices new',
       },
-      hint: 'Note, voice, talk or promise',
+      hint: 'Note, voice, draw or talk',
       fill: AppColors.blush,
       fresh: newVoices > 0,
       choices: messageOptions(newVoices: newVoices),
@@ -66,49 +71,45 @@ List<HandCard> homeCards({
     HandCard(
       id: 'question',
       label: 'Question',
-      status: question,
-      wantsYou: asksForYou(question),
-      art: const CustomPaint(painter: AskingArt(), child: SizedBox.expand()),
+      status: question.words,
+      stage: question,
+      streak: streakNow(streaks?.question ?? 0, today?.question),
+      art: QuestionArt(stage: question),
     ),
     HandCard(
       id: 'photo',
       label: 'Photo',
-      status: photo,
-      wantsYou: asksForYou(photo),
-      art: photo == 'Open it'
-          ? const Center(
-              child: AspectRatio(
-                aspectRatio: kCardAspect,
-                child: CardBack(radius: 9),
-              ),
-            )
-          : myPhoto ??
-                const CustomPaint(painter: SnapArt(), child: SizedBox.expand()),
+      status: photo.words,
+      stage: photo,
+      streak: streakNow(streaks?.photo ?? 0, today?.photo),
+      art: PhotoArt(stage: photo, mine: myPhoto, theirs: theirPhoto),
     ),
     HandCard(
       id: 'outfit',
       label: 'Outfit',
-      status: outfit,
-      wantsYou: asksForYou(outfit),
-      art: dressed
-          ? CustomPaint(
-              painter: FigurePainter(
-                figure: me.copyWith(held: HeldThing.nothing, extras: const {}),
-                clothes: myClothes,
-                crop: const Rect.fromLTWH(70, 130, 140, 168),
-              ),
-              child: const SizedBox.expand(),
-            )
-          : FittedBox(child: Icon(AppIcons.outfit, color: AppColors.ink)),
+      status: outfitStatus(today),
+      stage: outfit,
+      streak: streakNow(streaks?.outfit ?? 0, today?.outfit),
+      art: OutfitArt(
+        stage: outfit,
+        me: me,
+        mine: myClothes,
+        partner: partner,
+        theirs: theyPicked ? partnerClothes : null,
+      ),
     ),
     HandCard(
       id: 'us',
       label: 'Us',
-      status: switch (daysLeft) {
-        null || < 1 => 'Memories',
-        1 => '1 day to go',
-        _ => '$daysLeft days to go',
+      status: switch ((visit, daysLeft)) {
+        (VisitStage.ask, _) => 'You met!',
+        (VisitStage.together, _) => 'Together',
+        (_, null || < 1) => 'Memories',
+        (_, 1) => '1 day',
+        _ => '$daysLeft days',
       },
+      fresh: visit == VisitStage.ask,
+      fill: visit == VisitStage.ask ? AppColors.sun : AppColors.stock,
       art: FittedBox(
         child: SizedBox(
           width: 104,
@@ -118,8 +119,8 @@ List<HandCard> homeCards({
               Positioned(
                 left: 0,
                 child: FigureHead(
-                  figure: partner,
-                  clothes: partnerClothes,
+                  figure: me.copyWith(held: HeldThing.nothing),
+                  clothes: myClothes,
                   mood: FaceMood.happy,
                   size: 66,
                 ),
@@ -127,8 +128,8 @@ List<HandCard> homeCards({
               Positioned(
                 right: 0,
                 child: FigureHead(
-                  figure: me,
-                  clothes: myClothes,
+                  figure: partner.copyWith(held: HeldThing.nothing),
+                  clothes: partnerClothes,
                   mood: FaceMood.happy,
                   size: 66,
                 ),
@@ -141,39 +142,7 @@ List<HandCard> homeCards({
   ];
 }
 
-Paint get _ink => Paint()
-  ..color = AppColors.ink
-  ..style = PaintingStyle.stroke
-  ..strokeWidth = 3
-  ..strokeCap = StrokeCap.round
-  ..strokeJoin = StrokeJoin.round;
-
-void _shape(Canvas canvas, Path path, Color fill) => canvas
-  ..drawPath(path, Paint()..color = fill)
-  ..drawPath(path, _ink);
-
-/// Small drawings share one 84 by 66 canvas, scaled to the card.
-abstract class CardDrawing extends CustomPainter {
-  const CardDrawing();
-
-  void draw(Canvas canvas);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final fit = applyBoxFit(BoxFit.contain, const Size(84, 66), size);
-    final scale = fit.destination.width / 84;
-    canvas
-      ..save()
-      ..translate((size.width - 84 * scale) / 2, (size.height - 66 * scale) / 2)
-      ..scale(scale);
-    draw(canvas);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(CardDrawing old) => false;
-}
-
+/// Today's photos as prints. Theirs lies on top once you both have one.
 class _Hearts extends CardDrawing {
   const _Hearts();
 
@@ -184,7 +153,7 @@ class _Hearts extends CardDrawing {
         ..save()
         ..translate(x, y)
         ..rotate(turn);
-      _shape(canvas, heartPath(Offset.zero, r), fill);
+      drawShape(canvas, heartPath(Offset.zero, r), fill);
       canvas.restore();
     }
 
@@ -202,7 +171,7 @@ class _Envelope extends CardDrawing {
       ..translate(42, 33)
       ..rotate(-0.07)
       ..translate(-42, -33);
-    _shape(
+    drawShape(
       canvas,
       Path()..addRRect(
         RRect.fromRectAndRadius(
@@ -217,80 +186,8 @@ class _Envelope extends CardDrawing {
         ..moveTo(11, 14)
         ..lineTo(42, 37)
         ..lineTo(73, 14),
-      _ink,
+      cardInk,
     );
-    _shape(canvas, heartPath(const Offset(42, 37), 10), AppColors.red);
-  }
-}
-
-class AskingArt extends CardDrawing {
-  const AskingArt();
-
-  @override
-  void draw(Canvas canvas) {
-    final bubble = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(12, 5, 60, 46),
-          const Radius.circular(19),
-        ),
-      );
-    final tail = Path()
-      ..moveTo(25, 46)
-      ..lineTo(21, 62)
-      ..lineTo(42, 49)
-      ..close();
-    _shape(
-      canvas,
-      Path.combine(PathOperation.union, bubble, tail),
-      AppColors.morning,
-    );
-    canvas
-      ..drawPath(
-        Path()
-          ..moveTo(34, 22)
-          ..cubicTo(34, 10, 52, 11, 50, 22)
-          ..cubicTo(49, 28, 42, 27, 42, 34),
-        _ink..strokeWidth = 5,
-      )
-      ..drawCircle(const Offset(42, 42.5), 3, Paint()..color = AppColors.ink);
-  }
-}
-
-class SnapArt extends CardDrawing {
-  const SnapArt();
-
-  @override
-  void draw(Canvas canvas) {
-    canvas
-      ..translate(42, 33)
-      ..rotate(0.08)
-      ..translate(-42, -33);
-    _shape(
-      canvas,
-      Path()..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(15, 3, 54, 60),
-          const Radius.circular(6),
-        ),
-      ),
-      Colors.white,
-    );
-    const view = Rect.fromLTWH(21, 9, 42, 38);
-    canvas
-      ..save()
-      ..clipRect(view)
-      ..drawRect(view, Paint()..color = AppColors.afternoon)
-      ..drawCircle(const Offset(52, 19), 6, Paint()..color = AppColors.sun)
-      ..drawOval(
-        const Rect.fromLTWH(10, 32, 44, 34),
-        Paint()..color = AppColors.mint,
-      )
-      ..drawOval(
-        const Rect.fromLTWH(38, 36, 40, 30),
-        Paint()..color = const Color(0xFF9FD8B4),
-      )
-      ..restore()
-      ..drawRect(view, _ink..strokeWidth = 2.5);
+    drawShape(canvas, heartPath(const Offset(42, 37), 10), AppColors.red);
   }
 }

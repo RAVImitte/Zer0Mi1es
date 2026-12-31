@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/notifications/push_dispatcher.dart';
+import '../../../core/supabase/missing.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../domain/voice_drop.dart';
 
@@ -45,6 +46,37 @@ class VoiceDropRepository {
     return _client.storage.from('voice').createSignedUrl(path, 3600);
   }
 
+  Future<List<VoiceDrop>> _starred(String coupleId, String uid) async {
+    try {
+      final rows = await _client
+          .from('voice_drops')
+          .select()
+          .eq('couple_id', coupleId)
+          .neq('sender_id', uid)
+          .not('kept_at', 'is', null)
+          .order('created_at', ascending: false)
+          .limit(200);
+      return [for (final row in rows) VoiceDrop.fromMap(row)];
+    } on PostgrestException catch (e) {
+      if (isMissing(e)) return const [];
+      rethrow;
+    }
+  }
+
+  /// Taking the star off one that is older than a day lets it go for good.
+  Future<void> star(VoiceDrop voice, {required bool on}) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('Not signed in');
+    if (!on && voice.expired) {
+      await _client.from('voice_drops').delete().eq('id', voice.id);
+      return;
+    }
+    await _client.from('voice_drops').update({
+      'kept_at': on ? DateTime.now().toUtc().toIso8601String() : null,
+      'kept_by': on ? uid : null,
+    }).eq('id', voice.id);
+  }
+
   Stream<List<VoiceDrop>> watchPartnerDrops(String coupleId) {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return Stream.value(const []);
@@ -60,10 +92,17 @@ class VoiceDropRepository {
           .gt('expires_at', DateTime.now().toUtc().toIso8601String())
           .order('created_at', ascending: false)
           .limit(12);
+      final fresh = [
+        for (final row in rows)
+          VoiceDrop.fromMap(Map<String, dynamic>.from(row as Map)),
+      ];
+      final starred = await _starred(coupleId, uid);
       if (!controller.isClosed) {
+        final ids = {for (final one in fresh) one.id};
         controller.add([
-          for (final row in rows)
-            VoiceDrop.fromMap(Map<String, dynamic>.from(row as Map)),
+          ...fresh,
+          for (final one in starred)
+            if (!ids.contains(one.id)) one,
         ]);
       }
     }

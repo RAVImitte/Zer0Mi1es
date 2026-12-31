@@ -9,10 +9,15 @@ abstract final class AppRoutes {
   static const photo = '/photo';
   static const voice = '/voice';
   static const canvas = '/canvas';
+  static const sketchbook = '/sketchbook';
+  static const box = '/box';
+  static const stickers = '/stickers';
   static const us = '/us';
-  static const deck = '/deck';
   static const promises = '/promises';
   static const visit = '/visit';
+  static const hours = '/hours';
+  static const dates = '/dates';
+  static const pet = '/pet';
   static const figure = '/figure';
   static const settings = '/settings';
 }

@@ -13,6 +13,7 @@ import '../../../daily_photo/presentation/providers/photo_providers.dart';
 import '../../../daily_question/domain/daily_question_state.dart';
 import '../../../daily_question/presentation/providers/question_providers.dart';
 import '../../../figure/domain/figure.dart';
+import '../../../home/home_memory.dart';
 import '../../../outfit/presentation/providers/outfit_providers.dart';
 
 /// Who has laid their card for one of today's pairs.
@@ -41,13 +42,30 @@ Clothes? clothesFromRow(Map<String, dynamic>? row) {
 final myClothesProvider = Provider.autoDispose<Clothes?>((ref) {
   final id = ref.watch(activeCoupleIdProvider.select((v) => v.value));
   if (id == null) return null;
-  return clothesFromRow(ref.watch(myOutfitProvider(id)).value);
+  final live = ref.watch(myOutfitProvider(id));
+  return live.hasValue
+      ? clothesFromRow(live.value)
+      : ref.watch(rememberedProvider)?.myClothes;
 });
 
 final partnerClothesProvider = Provider.autoDispose<Clothes?>((ref) {
   final id = ref.watch(activeCoupleIdProvider.select((v) => v.value));
   if (id == null) return null;
-  return clothesFromRow(ref.watch(partnerOutfitProvider(id)).value);
+  final live = ref.watch(partnerOutfitProvider(id));
+  return live.hasValue
+      ? clothesFromRow(live.value)
+      : ref.watch(rememberedProvider)?.theirClothes;
+});
+
+/// Whether the server has said what both wear today, or could not.
+final outfitsReadyProvider = Provider.autoDispose<bool>((ref) {
+  final id = ref.watch(activeCoupleIdProvider.select((v) => v.value));
+  if (id == null) return true;
+  final both = [
+    ref.watch(myOutfitProvider(id)),
+    ref.watch(partnerOutfitProvider(id)),
+  ];
+  return both.every((one) => one.hasValue || one.hasError);
 });
 
 @immutable
@@ -69,8 +87,18 @@ final todayPhotosPairProvider =
   final id = ref.watch(activeCoupleIdProvider.select((v) => v.value));
   final uid = ref.watch(currentUserIdProvider);
   if (id == null || uid == null) return const AsyncData(TodayPhotos());
-  final shared = ref.watch(partnerPhotoStatusProvider(id)).value ?? false;
-  return ref.watch(todayPhotosProvider(id)).whenData((photos) {
+  // Theirs may only become readable a moment after it was added.
+  ref.listen(partnerPhotoStatusProvider(id), (before, now) {
+    if (before?.value == false && now.value == true) {
+      ref.invalidate(todayPhotosProvider(id));
+    }
+  });
+  final status = ref.watch(partnerPhotoStatusProvider(id));
+  final photos = ref.watch(todayPhotosProvider(id));
+  // Saying "your turn" first and "unlock it" a moment later would be wrong.
+  if (!status.hasValue && !status.hasError) return const AsyncLoading();
+  final shared = status.value ?? false;
+  return photos.whenData((photos) {
     DailyPhoto? find(bool Function(DailyPhoto) ok) {
       for (final photo in photos) {
         if (ok(photo)) return photo;
@@ -144,28 +172,63 @@ class TodayStatus {
 
 }
 
-/// What Home says about one shared thing. "Your turn" always wins, because it
-/// is the only one that asks for something. Null means it has not loaded.
-String pairStatus(PairState? pair, {required bool opened}) => switch (pair) {
-      null => 'Today',
-      PairState.none || PairState.theirs => 'Your turn',
-      PairState.mine => 'Waiting',
-      PairState.both => opened ? 'Done' : 'Open it',
+/// How far one shared thing is today. [locked] means theirs is in and stays
+/// hidden until yours is.
+enum CardStage {
+  loading('Today'),
+  yourTurn('Your turn'),
+  locked('Unlock it'),
+  waiting('Waiting'),
+  ready('Open it'),
+  done('Done');
+
+  const CardStage(this.words);
+
+  /// What Home and the widget say.
+  final String words;
+}
+
+/// Null means it has not loaded.
+CardStage pairStage(PairState? pair, {required bool opened}) => switch (pair) {
+      null => CardStage.loading,
+      PairState.none => CardStage.yourTurn,
+      PairState.theirs => CardStage.locked,
+      PairState.mine => CardStage.waiting,
+      PairState.both => opened ? CardStage.done : CardStage.ready,
+    };
+
+String pairStatus(PairState? pair, {required bool opened}) =>
+    pairStage(pair, opened: opened).words;
+
+/// Clothes are never hidden, so there is nothing to unlock or open.
+CardStage outfitStage(TodayStatus? today) => switch (today?.outfit) {
+      null => CardStage.loading,
+      PairState.none || PairState.theirs => CardStage.yourTurn,
+      PairState.mine => CardStage.waiting,
+      PairState.both => CardStage.done,
     };
 
 String outfitStatus(TodayStatus? today) => switch (today?.outfit) {
-      null => 'Today',
-      PairState.mine || PairState.both => 'Picked',
-      _ => 'Your turn',
+      PairState.mine => 'Picked',
+      PairState.both => 'Both set',
+      _ => outfitStage(today).words,
     };
 
-bool asksForYou(String status) => status == 'Your turn' || status == 'Open it';
+/// Today's cards, as last seen today until the server answers. Null when
+/// neither is known.
+final todayStatusProvider = Provider.autoDispose<TodayStatus?>((ref) =>
+    ref.watch(liveTodayProvider) ?? ref.watch(rememberedProvider)?.today);
 
 /// Null until today's cards have loaded.
-final todayStatusProvider = Provider.autoDispose<TodayStatus?>((ref) {
+final liveTodayProvider = Provider.autoDispose<TodayStatus?>((ref) {
   final question = ref.watch(dailyQuestionStateProvider).value;
   final photos = ref.watch(todayPhotosPairProvider).value;
   if (question == null || photos == null) return null;
+  // What the question says before the couple is known is not an answer.
+  if (question.status == QuestionStatus.loading &&
+      ref.watch(activeCoupleIdProvider.select((v) => v.value)) != null) {
+    return null;
+  }
   final turned = ref.watch(turnedCardsProvider);
   return TodayStatus(
     question: questionPair(question),

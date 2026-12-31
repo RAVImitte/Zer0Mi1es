@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,10 +17,18 @@ const kColumnWidth = 520.0;
 
 /// The soft background every screen sits on.
 class TableSurface extends ConsumerWidget {
-  const TableSurface({super.key, required this.child, this.resize = true});
+  const TableSurface({
+    super.key,
+    required this.child,
+    this.resize = true,
+    this.roomy = false,
+  });
 
   final Widget child;
   final bool resize;
+
+  /// Fills a tablet instead of staying a phone-wide column. See [RoomyScale].
+  final bool roomy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,16 +39,57 @@ class TableSurface extends ConsumerWidget {
         backgroundColor: tableFor(ref.watch(mySceneProvider)),
         body: DefaultTextStyle.merge(
           style: const TextStyle(color: AppColors.onTable),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kColumnWidth),
-              child: child,
-            ),
-          ),
+          child: roomy
+              ? RoomyScale(child: child)
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: kColumnWidth),
+                    child: child,
+                  ),
+                ),
         ),
       ),
     );
   }
+}
+
+/// Fills the screen, and on a tablet draws everything in it larger by the same
+/// amount. Phones are left exactly as they are.
+class RoomyScale extends StatelessWidget {
+  const RoomyScale({super.key, required this.child});
+
+  final Widget child;
+
+  static double of(Size size) =>
+      math.min(size.width / 600, size.height / 820).clamp(1.0, 1.45);
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final media = MediaQuery.of(context);
+          final scale = of(box.biggest);
+          final size = box.biggest / scale;
+          return SizedBox.fromSize(
+            size: box.biggest,
+            child: FittedBox(
+              fit: BoxFit.fill,
+              child: SizedBox.fromSize(
+                size: size,
+                child: MediaQuery(
+                  data: media.copyWith(
+                    size: size,
+                    devicePixelRatio: media.devicePixelRatio * scale,
+                    padding: media.padding / scale,
+                    viewPadding: media.viewPadding / scale,
+                    viewInsets: media.viewInsets / scale,
+                  ),
+                  child: child,
+                ),
+              ),
+            ),
+          );
+        },
+      );
 }
 
 class TablePage extends StatelessWidget {

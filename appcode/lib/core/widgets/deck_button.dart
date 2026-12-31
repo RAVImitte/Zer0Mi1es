@@ -118,17 +118,25 @@ class DeckLink extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.onStock = false,
+    this.light = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool onStock;
 
+  /// White, for use over a dimmed screen.
+  final bool light;
+
   @override
   Widget build(BuildContext context) => TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
-          foregroundColor: onStock ? AppColors.ink : AppColors.onTable,
+          foregroundColor: light
+              ? Colors.white
+              : onStock
+                  ? AppColors.ink
+                  : AppColors.onTable,
           disabledForegroundColor:
               onStock ? AppColors.inkSoft : AppColors.onTableSoft,
           minimumSize: const Size(48, 48),

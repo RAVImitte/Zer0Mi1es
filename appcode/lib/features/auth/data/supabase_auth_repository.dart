@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/supabase/supabase_providers.dart';
+import '../../figure/domain/figure.dart';
+import '../../home/card_photos.dart';
 import '../domain/auth_repository.dart';
 
 part 'supabase_auth_repository.g.dart';
@@ -65,16 +67,18 @@ class SupabaseAuthRepository implements AuthRepository {
     for (final key in prefs.getKeys().where(CacheKeys.isPersonal)) {
       await prefs.remove(key);
     }
+    await CardPhotos.clear();
   }
 
   @override
-  Future<void> setupProfile(String displayName) async {
+  Future<void> setupProfile(String displayName, Figure figure) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw Exception('Not authenticated');
 
     await _client.from('profiles').upsert({
       'id': uid,
       'display_name': displayName,
+      'figure': figure.toJson(),
       'registration_status': RegistrationStatus.nameEntered,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });

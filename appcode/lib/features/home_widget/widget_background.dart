@@ -15,6 +15,7 @@ import '../connection/data/supabase_connection_repository.dart';
 import '../daily_photo/data/supabase_photo_repository.dart';
 import '../daily_question/data/supabase_question_repository.dart';
 import '../figure/domain/figure.dart';
+import '../figure/domain/looks.dart';
 import '../home/presentation/providers/partner_status_provider.dart';
 import '../outfit/data/supabase_outfit_repository.dart';
 import '../people/data/people.dart';
@@ -179,7 +180,7 @@ Future<(bool, WidgetSnapshot?)> fetchSnapshot(
 
   final (people, moods, signals, outfit, myOutfit, visit, question) = await (
     PeopleRepository(client).load(id),
-    client.from('moods').select('user_id, mood').eq('couple_id', id),
+    client.from('moods').select('user_id, mood, updated_at').eq('couple_id', id),
     client
         .from('connection_signals')
         .select('user_id, signal_type, created_at')
@@ -189,7 +190,7 @@ Future<(bool, WidgetSnapshot?)> fetchSnapshot(
         .limit(10),
     outfits.watchPartnerOutfit(id).first,
     outfits.watchMyOutfit(id).first,
-    VisitRepository(client).load(id),
+    VisitRepository(client).load(id).then((plan) => plan?.day),
     SupabaseQuestionRepository(client).todaysQuestion(id),
   ).wait;
   final (shared, theyShared) = await (
@@ -199,7 +200,7 @@ Future<(bool, WidgetSnapshot?)> fetchSnapshot(
 
   String? moodOf({required bool mine}) {
     for (final row in moods) {
-      if ((row['user_id'] == uid) == mine) return row['mood'] as String?;
+      if ((row['user_id'] == uid) == mine) return moodNow(row, DateTime.now());
     }
     return null;
   }
@@ -222,6 +223,8 @@ Future<(bool, WidgetSnapshot?)> fetchSnapshot(
   final turned = prefs.getStringList(CacheKeys.turnedCards) ?? const [];
   final day = sharedDay();
   final until = asleepUntil(mine: false);
+  final theirFigure = figureOf(people.partner?.figure, theirRole);
+  final myFigure = figureOf(people.me?.figure, role);
   return (
     true,
     WidgetSnapshot(
@@ -233,10 +236,10 @@ Future<(bool, WidgetSnapshot?)> fetchSnapshot(
       asleepUntil: until,
       myMood: moodOf(mine: true),
       iAmAsleep: asleepUntil(mine: true) != null,
-      figure: people.partner?.figure ?? Figure.defaultFor(theirRole),
-      clothes: clothesFromRow(outfit) ?? Clothes.defaultFor(theirRole),
-      myFigure: people.me?.figure ?? Figure.defaultFor(role),
-      myClothes: clothesFromRow(myOutfit) ?? Clothes.defaultFor(role),
+      figure: theirFigure,
+      clothes: clothesFromRow(outfit) ?? Clothes.defaultFor(theirRole, theirFigure.gender),
+      myFigure: myFigure,
+      myClothes: clothesFromRow(myOutfit) ?? Clothes.defaultFor(role, myFigure.gender),
       visit: visit,
       day: day,
       question: pairStatus(

@@ -2,7 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
 
-enum HairStyle { short, long, curly, bun, bob, locs, buzz, covered, bald }
+enum HairStyle {
+  short,
+  long,
+  curly,
+  bun,
+  bob,
+  locs,
+  buzz,
+  covered,
+  bald,
+  quiff,
+  fade,
+  spiky,
+  messy,
+  ponytail,
+  braids,
+  pigtails,
+  pixie,
+}
 
 enum HeldThing {
   flower,
@@ -23,10 +41,37 @@ enum HeldThing {
 }
 
 /// One thing at a time on the head.
-enum Headwear { none, cap, beanie, headphones, bow, flower, catEars }
+enum Headwear {
+  none,
+  cap,
+  beanie,
+  headphones,
+  bow,
+  flower,
+  catEars,
+  backCap,
+  bucket,
+  turban,
+  hairband,
+  sunHat,
+
+  /// Only for a birthday or anniversary. Never offered, never saved.
+  party,
+  tiara,
+}
 
 /// Any number of these at once.
-enum Extra { sunglasses, earrings, necklace, scarf }
+enum Extra {
+  sunglasses,
+  earrings,
+  necklace,
+  scarf,
+  watch,
+  chain,
+  moustache,
+  bracelet,
+  bag,
+}
 
 enum FaceMood { calm, happy, excited, tired, sad, angry, devastated, asleep }
 
@@ -43,6 +88,10 @@ FaceMood faceForMood(String? mood, {bool asleep = false}) {
   };
 }
 
+/// What someone chose to be drawn as. [unsaid] is an answer too; null means
+/// they were never asked.
+enum Gender { woman, man, unsaid }
+
 /// How someone is drawn. Saved with their profile.
 @immutable
 class Figure {
@@ -55,6 +104,7 @@ class Figure {
     this.beard = false,
     this.headwear = Headwear.none,
     this.extras = const {},
+    this.gender,
   });
 
   final int skin;
@@ -65,6 +115,7 @@ class Figure {
   final bool beard;
   final Headwear headwear;
   final Set<Extra> extras;
+  final Gender? gender;
 
   static const skins = <Color>[
     Color(0xFFFBDFC8),
@@ -86,6 +137,18 @@ class Figure {
     Color(0xFF5B9BEA),
   ];
 
+  /// Cloth for a headscarf, picked with the same number as the hair colour.
+  static const scarfColors = <Color>[
+    Color(0xFF3F3750),
+    Color(0xFFEE9DB4),
+    Color(0xFFE3C8A4),
+    Color(0xFFF2C75C),
+    Color(0xFFD0745A),
+    Color(0xFFF6F1F7),
+    Color(0xFFB9A3E6),
+    Color(0xFF86B3E3),
+  ];
+
   /// Two people who have not drawn themselves yet still look different.
   static Figure defaultFor(String? role) => role == CoupleRole.bunny
       ? const Figure(
@@ -99,6 +162,9 @@ class Figure {
   Color get skinTone => skins[skin.clamp(0, skins.length - 1)];
   Color get hairTone => hairColors[hairColor.clamp(0, hairColors.length - 1)];
 
+  Color get scarfTone =>
+      scarfColors[hairColor.clamp(0, scarfColors.length - 1)];
+
   Figure copyWith({
     int? skin,
     HairStyle? hair,
@@ -108,6 +174,7 @@ class Figure {
     bool? beard,
     Headwear? headwear,
     Set<Extra>? extras,
+    Gender? gender,
   }) =>
       Figure(
         skin: skin ?? this.skin,
@@ -118,6 +185,19 @@ class Figure {
         beard: beard ?? this.beard,
         headwear: headwear ?? this.headwear,
         extras: extras ?? this.extras,
+        gender: gender ?? this.gender,
+      );
+
+  /// The same drawing, without an answer nobody gave.
+  Figure withoutGender() => Figure(
+        skin: skin,
+        hair: hair,
+        hairColor: hairColor,
+        held: held,
+        glasses: glasses,
+        beard: beard,
+        headwear: headwear,
+        extras: extras,
       );
 
   Figure toggle(Extra extra) => copyWith(
@@ -134,6 +214,7 @@ class Figure {
         'beard': beard,
         'headwear': headwear.name,
         'extras': [for (final extra in extras) extra.name],
+        'gender': ?gender?.name,
       };
 
   /// Unknown or damaged values fall back one by one, never the whole figure.
@@ -156,6 +237,7 @@ class Figure {
         if (extras is List)
           for (final name in extras) ?Extra.values.asNameMap()[name],
       },
+      gender: Gender.values.asNameMap()[raw['gender']],
     );
   }
 
@@ -169,17 +251,41 @@ class Figure {
       glasses == other.glasses &&
       beard == other.beard &&
       headwear == other.headwear &&
+      gender == other.gender &&
       extras.length == other.extras.length &&
       extras.containsAll(other.extras);
 
   @override
   int get hashCode => Object.hash(skin, hair, hairColor, held, glasses, beard,
-      headwear, Object.hashAllUnordered(extras));
+      headwear, gender, Object.hashAllUnordered(extras));
 }
 
-enum TopKind { tee, shirt, hoodie, sweater, jacket, tank, kurta, dress }
+enum TopKind {
+  tee,
+  shirt,
+  hoodie,
+  sweater,
+  jacket,
+  tank,
+  kurta,
+  dress,
+  polo,
+  jersey,
+  blazer,
+  blouse,
+  cropTop,
+}
 
-enum BottomKind { jeans, trousers, joggers, shorts, skirt }
+enum BottomKind {
+  jeans,
+  trousers,
+  joggers,
+  shorts,
+  skirt,
+  cargos,
+  leggings,
+  longSkirt,
+}
 
 const topNames = {
   TopKind.tee: 'T-shirt',
@@ -190,6 +296,11 @@ const topNames = {
   TopKind.tank: 'Tank top',
   TopKind.kurta: 'Kurta',
   TopKind.dress: 'Dress',
+  TopKind.polo: 'Polo',
+  TopKind.jersey: 'Jersey',
+  TopKind.blazer: 'Blazer',
+  TopKind.blouse: 'Blouse',
+  TopKind.cropTop: 'Crop top',
 };
 
 const bottomNames = {
@@ -198,6 +309,9 @@ const bottomNames = {
   BottomKind.joggers: 'Joggers',
   BottomKind.shorts: 'Shorts',
   BottomKind.skirt: 'Skirt',
+  BottomKind.cargos: 'Cargos',
+  BottomKind.leggings: 'Leggings',
+  BottomKind.longSkirt: 'Long skirt',
 };
 
 const _colorNames = <(String, Color)>[
@@ -281,9 +395,15 @@ class Clothes {
       ];
 
   /// Shown until someone picks today's outfit.
-  static Clothes defaultFor(String? role) => role == CoupleRole.bunny
-      ? const Clothes(Color(0xFFF7F4F0), Color(0xFF8FB5D4))
-      : const Clothes(Color(0xFFF7F4F0), Color(0xFF3C5680));
+  static Clothes defaultFor(String? role, [Gender? gender]) =>
+      switch (gender) {
+        Gender.woman => const Clothes(Color(0xFFBCA7E8), Color(0xFF8FB5D4)),
+        Gender.man => const Clothes(Color(0xFF8FB5D4), Color(0xFF2A3F5F)),
+        Gender.unsaid => const Clothes(Color(0xFFF5C842), Color(0xFF3C5680)),
+        null => role == CoupleRole.bunny
+            ? const Clothes(Color(0xFFF7F4F0), Color(0xFF8FB5D4))
+            : const Clothes(Color(0xFFF7F4F0), Color(0xFF3C5680)),
+      };
 
   @override
   bool operator ==(Object other) =>

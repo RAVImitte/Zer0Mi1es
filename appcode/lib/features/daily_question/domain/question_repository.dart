@@ -1,4 +1,5 @@
 import 'daily_question_state.dart';
+import '../../today/presentation/providers/today_signal.dart';
 
 class TomorrowQuestion {
   const TomorrowQuestion({required this.text, required this.mine});
@@ -18,7 +19,11 @@ abstract class QuestionRepository {
   /// Reads it once, without staying connected.
   Future<DailyQuestionState> todaysQuestion(String coupleId);
 
-  Stream<DailyQuestionState> watchDailyQuestion(String coupleId);
+  /// Looks again whenever [again] says so.
+  Stream<DailyQuestionState> watchDailyQuestion(
+    String coupleId, {
+    Stream<LookAgain>? again,
+  });
 
   Future<void> submitAnswer(String connectionId, String answer, String guess);
 

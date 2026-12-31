@@ -6,153 +6,47 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
-import '../../../core/utils/partner_scene.dart';
 import '../../../core/widgets/card_sheet.dart';
 import '../../../core/widgets/deck_button.dart';
 import '../../connection/domain/love_drop_message.dart';
-import '../../figure/domain/figure.dart';
-import '../../figure/presentation/figure_painter.dart';
-import 'providers/couple_state.dart';
 
-const kMoods = ['Happy', 'Excited', 'Tired', 'Sad', 'Angry', 'Devastated'];
+/// When the two of them can talk, leading to both of their days.
+class _TalkTime extends StatelessWidget {
+  const _TalkTime({required this.words, required this.onTap});
 
-sealed class MyChoice {}
+  final String words;
+  final VoidCallback onTap;
 
-class MyMood extends MyChoice {
-  MyMood(this.mood);
-  final String mood;
-}
-
-class MySleep extends MyChoice {}
-
-class MyOutfit extends MyChoice {}
-
-/// Everything about you today: mood first, because it changes most.
-Future<MyChoice?> showMySheet(
-  BuildContext context, {
-  required Figure figure,
-  required Clothes clothes,
-  required String partnerName,
-  required bool asleep,
-  String? mood,
-}) {
-  final selected = mood == 'Overwhelmed' ? 'Angry' : mood;
-  return showCardSheet<MyChoice>(
-    context: context,
-    title: 'How are you?',
-    body: '$partnerName sees this next to you.',
-    builder: (context) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LayoutBuilder(
-          builder: (context, box) {
-            final width = (box.maxWidth - 20) / 3;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final mood in kMoods)
-                  SizedBox(
-                    width: width,
-                    child: ChoiceCard(
-                      label: mood,
-                      selected: mood == selected,
-                      onTap: () => Navigator.pop(context, MyMood(mood)),
-                      child: FigureHead(
-                        figure: figure,
-                        clothes: clothes,
-                        mood: faceForMood(mood),
-                        size: 78,
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      color: AppColors.mint,
+      borderRadius: BorderRadius.circular(AppRadii.field),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              Icon(AppIcons.clock, size: 24, color: AppColors.ink),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  words,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(AppIcons.chevron, size: 18, color: AppColors.ink),
+            ],
+          ),
         ),
-        const SizedBox(height: 18),
-        DeckButton(
-          label: 'Change your outfit',
-          icon: AppIcons.outfit,
-          kind: DeckButtonKind.onStock,
-          onPressed: () => Navigator.pop(context, MyOutfit()),
-        ),
-        const SizedBox(height: 10),
-        DeckButton(
-          label: asleep ? 'Say good morning' : 'Say good night',
-          icon: asleep ? AppIcons.wake : AppIcons.sleep,
-          kind: DeckButtonKind.onStock,
-          onPressed: () => Navigator.pop(context, MySleep()),
-        ),
-      ],
+      ),
     ),
   );
 }
-
-/// A closer look at the partner.
-Future<void> showPartnerSheet(
-  BuildContext context, {
-  required String name,
-  required Figure figure,
-  required Clothes clothes,
-  required bool dressed,
-  required FaceMood face,
-  required PartnerScene scene,
-  String? mood,
-  String? when,
-  SeatNote? note,
-}) => showCardSheet<void>(
-  context: context,
-  title: name,
-  body: when,
-  builder: (context) {
-    final text = Theme.of(context).textTheme;
-    Widget fact(IconData icon, String words) => Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 24, color: AppColors.red),
-          const SizedBox(width: 12),
-          Expanded(child: Text(words, style: text.bodyLarge)),
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadii.handCard),
-          child: Container(
-            height: 270,
-            color: sceneLight(scene),
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: ExcludeSemantics(
-              child: CustomPaint(
-                painter: FigurePainter(
-                  figure: figure,
-                  clothes: clothes,
-                  mood: face,
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-        ),
-        fact(AppIcons.mood, mood ?? 'No mood set'),
-        fact(AppIcons.outfit, dressed ? clothes.words : 'No outfit yet today'),
-        if (note != null)
-          fact(
-            AppIcons.chat,
-            [
-              if ((note.emoji ?? '').isNotEmpty) note.emoji!,
-              note.text,
-            ].join(' '),
-          ),
-      ],
-    );
-  },
-);
 
 /// A small card that can be chosen. Selection is shown by fill and outline.
 class ChoiceCard extends StatelessWidget {
@@ -162,9 +56,12 @@ class ChoiceCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.child,
+    this.showLabel = true,
   });
 
+  /// Always read out, and written under the picture unless [showLabel] is off.
   final String label;
+  final bool showLabel;
   final bool selected;
   final VoidCallback onTap;
   final Widget child;
@@ -193,14 +90,19 @@ class ChoiceCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               child,
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelMedium,
+              if (showLabel) ...[
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -341,7 +243,12 @@ class _NoteFormState extends State<_NoteForm> {
   }
 }
 
-Future<String?> askToTalk(BuildContext context, String partnerName) =>
+/// 'hours' when they want to see both days first.
+Future<String?> askToTalk(
+  BuildContext context,
+  String partnerName, {
+  String? bestTime,
+}) =>
     showCardSheet<String>(
       context: context,
       title: 'Ask $partnerName to talk',
@@ -349,6 +256,13 @@ Future<String?> askToTalk(BuildContext context, String partnerName) =>
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (bestTime != null) ...[
+            _TalkTime(
+              words: bestTime,
+              onTap: () => Navigator.pop(context, 'hours'),
+            ),
+            const SizedBox(height: 14),
+          ],
           for (final (label, type, icon) in [
             ('Ask to text', 'text', AppIcons.chat),
             ('Ask for a call', 'call', AppIcons.call),
@@ -409,41 +323,4 @@ Future<void> openTalkApps(BuildContext context, String type) {
       ],
     ),
   );
-}
-
-/// Full note, with a way to put it away.
-Future<bool> readNote(
-  BuildContext context, {
-  required String title,
-  required String text,
-  String? emoji,
-}) async {
-  final away = await showCardSheet<bool>(
-    context: context,
-    title: title,
-    builder: (context) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          [if ((emoji ?? '').isNotEmpty) emoji!, text].join(' '),
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-            height: 1.25,
-          ),
-        ),
-        const SizedBox(height: 22),
-        DeckButton(
-          label: 'Leave it up',
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        const SizedBox(height: 10),
-        DeckButton(
-          label: 'Put it away',
-          kind: DeckButtonKind.onStock,
-          onPressed: () => Navigator.pop(context, true),
-        ),
-      ],
-    ),
-  );
-  return away ?? false;
 }

@@ -84,7 +84,7 @@ void main() {
     expect(values['w_my_mood'], 'Excited');
     expect(values['w_visit'], '2026-11-06');
     expect(values['w_question'], 'Open it');
-    expect(values['w_photo'], 'Your turn');
+    expect(values['w_photo'], 'Unlock it');
     final all = values.values.join('\n');
     for (final secret in [
       'meet me at nine',

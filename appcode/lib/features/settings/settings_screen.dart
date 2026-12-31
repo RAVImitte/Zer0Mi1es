@@ -54,7 +54,9 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final paired = ref.watch(activeCoupleIdProvider).value != null;
     final partner = ref.watch(partnerNameProvider).value;
-    final me = ref.watch(peopleProvider).value?.me?.name;
+    final people = ref.watch(peopleProvider).value;
+    final me = people?.me?.name;
+    final hours = paired && (people?.keepsHours ?? false);
     final account = ref.watch(authViewModelProvider);
     ref.listen(authViewModelProvider, (before, next) {
       if (next.hasError && !next.isLoading) {
@@ -91,8 +93,16 @@ class SettingsScreen extends ConsumerWidget {
                   label: 'Your partner',
                   detail: paired ? (partner ?? 'Paired') : 'Not paired yet',
                   onTap: () => context.push(AppRoutes.couple),
-                  last: true,
+                  last: !hours,
                 ),
+                if (hours)
+                  StockRow(
+                    icon: AppIcons.clock,
+                    label: 'Your hours',
+                    detail: 'When you’re awake or busy',
+                    onTap: () => context.push(AppRoutes.hours),
+                    last: true,
+                  ),
               ],
             ),
           ),

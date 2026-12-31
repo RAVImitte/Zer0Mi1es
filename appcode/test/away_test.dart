@@ -66,6 +66,24 @@ void main() {
     expect(box.read(awayDropsProvider), isEmpty);
   });
 
+  test('a card put away stays away, the rest still come up', () async {
+    final (box, fake) = await open(seen: start);
+    final note = AwayDrop(
+        type: 'Note',
+        message: 'Hi',
+        createdAt: start.add(const Duration(minutes: 5)));
+    fake.drops = [
+      note,
+      AwayDrop(type: 'Hug', createdAt: start.add(const Duration(minutes: 9))),
+    ];
+    final away = box.read(awayDropsProvider.notifier);
+    await away.check();
+    await away.putAway(box.read(awayDropsProvider).first);
+    expect(box.read(awayDropsProvider).single.type, 'Hug');
+    await away.check();
+    expect(box.read(awayDropsProvider).single.type, 'Hug');
+  });
+
   test('closing an old stack does not replay a card already seen live',
       () async {
     final (box, fake) = await open(seen: start);

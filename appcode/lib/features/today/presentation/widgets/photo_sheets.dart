@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../../../daily_photo/data/supabase_photo_repository.dart';
 import '../../../daily_photo/domain/daily_photo.dart';
 import '../../../daily_photo/presentation/providers/photo_providers.dart';
 import '../providers/ritual_providers.dart';
+import '../providers/today_signal.dart';
 
 /// A private photo, fetched with a short-lived link.
 class PrivatePhoto extends ConsumerWidget {
@@ -59,6 +61,28 @@ class PrivatePhoto extends ConsumerWidget {
       errorBuilder: (_, _, _) => failed,
       loadingBuilder: (_, child, progress) =>
           progress == null ? child : const TableLoading(label: 'Loading photo'),
+    );
+  }
+}
+
+/// A photo from the camera or the gallery, or what to tell someone when their
+/// phone would not open it.
+Future<(File?, String?)> pickPhoto(ImageSource source) async {
+  try {
+    final image = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1080,
+      maxHeight: 1080,
+      imageQuality: 75,
+    );
+    return (image == null ? null : File(image.path), null);
+  } on PlatformException catch (e) {
+    debugPrint('picking a photo failed: $e');
+    return (
+      null,
+      source == ImageSource.camera
+          ? 'The camera didn’t open. Allow it in your phone’s settings.'
+          : 'Your photos didn’t open. Allow them in your phone’s settings.',
     );
   }
 }
@@ -125,24 +149,12 @@ class _PhotoFormState extends ConsumerState<_PhotoForm> {
 
   Future<void> _pick(ImageSource source) async {
     setState(() => _problem = null);
-    try {
-      final image = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        imageQuality: 75,
-      );
-      if (image != null && mounted) setState(() => _file = File(image.path));
-    } on PlatformException catch (e) {
-      debugPrint('picking a photo failed: $e');
-      if (mounted) {
-        setState(
-          () => _problem = source == ImageSource.camera
-              ? 'The camera didn’t open. Allow it in your phone’s settings.'
-              : 'Your photos didn’t open. Allow them in your phone’s settings.',
-        );
-      }
-    }
+    final (file, problem) = await pickPhoto(source);
+    if (!mounted) return;
+    setState(() {
+      _file = file ?? _file;
+      _problem = problem;
+    });
   }
 
   Future<void> _share() async {
@@ -162,6 +174,7 @@ class _PhotoFormState extends ConsumerState<_PhotoForm> {
             file,
             comment: caption.isEmpty ? null : caption,
           );
+      unawaited(tellPartner(ref));
       ref.invalidate(todayPhotosProvider(id));
       if (mounted) Navigator.pop(context);
     } catch (e) {

@@ -8,6 +8,7 @@ import '../../../../core/widgets/card_sheet.dart';
 import '../../../../core/widgets/deck_button.dart';
 import '../../../couple/data/supabase_couple_repository.dart';
 import '../../../figure/domain/figure.dart';
+import '../../../figure/domain/looks.dart';
 import '../../../figure/presentation/figure_painter.dart';
 import '../../../home/presentation/home_sheets.dart';
 import '../../../outfit/data/supabase_outfit_repository.dart';
@@ -63,6 +64,9 @@ class _OutfitForm extends ConsumerStatefulWidget {
 
 class _OutfitFormState extends ConsumerState<_OutfitForm> {
   late Clothes _worn;
+
+  /// What they had on when this opened.
+  late final Clothes _before;
   bool _busy = false;
   bool _failed = false;
 
@@ -71,7 +75,8 @@ class _OutfitFormState extends ConsumerState<_OutfitForm> {
     super.initState();
     _worn =
         ref.read(myClothesProvider) ??
-        Clothes(_tops['White']!, _bottoms['Denim']!);
+        Clothes.defaultFor(null, ref.read(myFigureProvider).gender);
+    _before = _worn;
   }
 
   Future<void> _save() async {
@@ -212,7 +217,12 @@ class _OutfitFormState extends ConsumerState<_OutfitForm> {
           heading('Top', pieces.first),
           const SizedBox(height: 6),
           kinds(
-            topNames,
+            offered(
+              topNames,
+              figure.gender,
+              first: topsFirst(figure.gender),
+              worn: {_before.topKind},
+            ),
             _worn.topKind,
             FigureArt.topBox,
             (kind) => Clothes(
@@ -244,7 +254,12 @@ class _OutfitFormState extends ConsumerState<_OutfitForm> {
             heading('Bottom', pieces.last),
             const SizedBox(height: 6),
             kinds(
-              bottomNames,
+              offered(
+                bottomNames,
+                figure.gender,
+                first: bottomsFirst(figure.gender),
+                worn: {_before.bottomKind},
+              ),
               _worn.bottomKind,
               FigureArt.legsBox,
               (kind) => Clothes(

@@ -47,7 +47,10 @@ Future<void> saveWidgetArt(WidgetSnapshot snapshot) async {
     snapshot.iAmAsleep,
   ], snapshot.myClothes);
   final old = await HomeWidget.getWidgetData<String>('w_look') ?? '';
-  final look = '$theirs|$mine';
+  // The number goes up when the drawings themselves change. It comes first, so
+  // a new one redraws the partner too.
+  final partnerLook = '5|$theirs|';
+  final look = '$partnerLook$mine';
   final folder = await _folder();
   final kept = folder.existsSync();
   if (old == look && kept) return;
@@ -61,17 +64,14 @@ Future<void> saveWidgetArt(WidgetSnapshot snapshot) async {
       await part.rename('${folder.path}/$name.png');
     }
 
-    if (!old.startsWith('$theirs|') || !kept) {
+    if (!old.startsWith(partnerLook) || !kept) {
       for (final face in FaceMood.values) {
         await write(
           'partner_${face.name}',
-          // Outside hands face outwards, as they do on Home.
-          _Mirrored(
-            FigurePainter(
-              figure: snapshot.figure,
-              clothes: snapshot.clothes,
-              mood: face,
-            ),
+          FigurePainter(
+            figure: snapshot.figure,
+            clothes: snapshot.clothes,
+            mood: face,
           ),
           _size,
         );
@@ -79,10 +79,13 @@ Future<void> saveWidgetArt(WidgetSnapshot snapshot) async {
     }
     await write(
       'me',
-      FigurePainter(
-        figure: snapshot.myFigure,
-        clothes: snapshot.myClothes,
-        mood: faceForMood(snapshot.myMood, asleep: snapshot.iAmAsleep),
+      // Outside hands face outwards, as they do on Home.
+      _Mirrored(
+        FigurePainter(
+          figure: snapshot.myFigure,
+          clothes: snapshot.myClothes,
+          mood: faceForMood(snapshot.myMood, asleep: snapshot.iAmAsleep),
+        ),
       ),
       _size,
     );

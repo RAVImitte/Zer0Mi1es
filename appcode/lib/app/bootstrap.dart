@@ -2,10 +2,14 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 
 import '../core/config/env.dart';
+import '../core/constants/app_constants.dart';
+import '../core/time/time_zones.dart';
+import '../features/home/card_photos.dart';
+import '../features/home/home_memory.dart';
 import '../features/home_widget/widget_background.dart';
 import '../features/notifications/data/push_notification_service.dart';
 import '../firebase_options.dart';
@@ -13,23 +17,34 @@ import 'app.dart';
 
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
-  tzdata.initializeTimeZones();
+  loadTimeZones();
 
   if (!Env.isConfigured) {
     runApp(const _MissingServer());
     return;
   }
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // None of these needs another, so they start together.
+  final opening = Future.wait([
+    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+    Supabase.initialize(
+      url: Env.supabaseUrl,
+      publishableKey: Env.supabaseAnonKey,
+    ),
+    CardPhotos.open(),
+  ]);
+  final prefs = await SharedPreferences.getInstance();
+  await opening;
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-  await Supabase.initialize(
-    url: Env.supabaseUrl,
-    publishableKey: Env.supabaseAnonKey,
-  );
   answerWidget();
 
-  runApp(const ProviderScope(child: Zer0Mi1esApp()));
+  runApp(ProviderScope(
+    overrides: [
+      savedHomeProvider.overrideWithValue(prefs.getString(CacheKeys.home)),
+    ],
+    child: const Zer0Mi1esApp(),
+  ));
 }
 
 /// Says so plainly, or every sign-in looks like a wrong password.

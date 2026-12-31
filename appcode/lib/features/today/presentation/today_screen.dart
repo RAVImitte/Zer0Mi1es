@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,11 +18,14 @@ import '../../canvas/presentation/card_back.dart';
 import '../../connection/data/supabase_connection_repository.dart';
 import '../../couple/data/supabase_couple_repository.dart';
 import '../../daily_photo/domain/daily_photo.dart';
+import '../../daily_photo/presentation/providers/photo_providers.dart';
 import '../../daily_question/domain/daily_question_state.dart';
 import '../../daily_question/presentation/providers/question_providers.dart';
+import '../../people/data/people.dart';
 import 'providers/ritual_providers.dart';
 import 'widgets/photo_sheets.dart';
 import 'widgets/question_sheets.dart';
+import 'widgets/sealed_card.dart';
 
 /// Today's question, on its own.
 class QuestionScreen extends ConsumerWidget {
@@ -195,9 +197,9 @@ class CardPair extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            side(theirs, partner, theirStatus),
-            const SizedBox(width: 14),
             side(mine, 'You', myStatus),
+            const SizedBox(width: 14),
+            side(theirs, partner, theirStatus),
           ],
         ),
         if (action != null) ...[const SizedBox(height: 14), action!],
@@ -239,9 +241,9 @@ class AnswerFace extends StatelessWidget {
 
 String _waitingFor(PairState pair, {required bool mine}) => switch (pair) {
       PairState.none => mine ? 'Your turn' : 'Not yet',
-      PairState.theirs => mine ? 'Your turn' : 'Added theirs',
+      PairState.theirs => mine ? 'Your turn' : 'Locked until yours is in',
       PairState.mine => mine ? 'Added' : 'Not yet',
-      PairState.both => mine ? 'Added' : 'Added theirs',
+      PairState.both => 'Added',
     };
 
 class _Failed extends StatelessWidget {
@@ -262,6 +264,7 @@ class _QuestionPair extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final they = ref.watch(partnerPronounsProvider);
     final value = ref.watch(dailyQuestionStateProvider);
     final state = value.value;
     if (state == null || state.status == QuestionStatus.loading) {
@@ -281,29 +284,28 @@ class _QuestionPair extends ConsumerWidget {
     }
     final pair = questionPair(state);
     final id = questionCardId(state.connectionId);
-    final turned = ref.watch(turnedCardsProvider).contains(id);
-    final canTurn = pair == PairState.both && !turned;
-    final up = pair == PairState.both && turned;
-    void turn() {
-      HapticFeedback.mediumImpact();
-      ref.read(turnedCardsProvider.notifier).turn(id);
-    }
+    _openOnce(context, ref, id, ready: pair == PairState.both);
+    void answer() => showAnswerSheet(context, state, partner, they: they);
 
     final myAnswer = (state.myAnswer ?? '').trim();
     final theirAnswer = (state.partnerAnswer ?? '').trim();
-    final theirPlayed = pair == PairState.both || pair == PairState.theirs;
+    final locked = pair == PairState.theirs;
     return CardPair(
       title: state.questionText ?? '',
       partner: partner,
       theirStatus: _waitingFor(pair, mine: false),
       myStatus: _waitingFor(pair, mine: true),
-      theirs: !theirPlayed
+      theirs: !locked && pair != PairState.both
           ? CardPlace(label: 'Waiting for $partner')
-          : _Turnable(
-              up: up,
-              onTurn: canTurn ? turn : null,
-              label: '$partner’s answer, hidden',
-              face: AnswerFace(
+          : FlipCard(
+              faceUp: !locked,
+              back: SealedCard(
+                what: Sealed.answer,
+                label: '$partner’s answer, locked',
+                action: 'Answer to unlock',
+                onTap: locked ? answer : null,
+              ),
+              front: AnswerFace(
                 text: theirAnswer,
                 onTap: () => readAnswer(
                   context,
@@ -318,64 +320,38 @@ class _QuestionPair extends ConsumerWidget {
           ? YourTurn(
               label: 'Write your answer',
               icon: AppIcons.edit,
-              onTap: () => showAnswerSheet(context, state, partner),
+              onTap: answer,
             )
-          : _Turnable(
-              up: up,
-              onTurn: canTurn
-                  ? turn
-                  : pair == PairState.mine
-                      ? () => showAnswerSheet(context, state, partner)
-                      : null,
-              label: pair == PairState.mine
-                  ? 'Your answer, hidden. Change it'
-                  : 'Your answer, hidden',
-              face: AnswerFace(
-                text: myAnswer,
-                onTap: () => readAnswer(
-                  context,
-                  title: 'Your answer',
-                  answer: myAnswer,
-                  guessTitle: '$partner guessed',
-                  guess: state.partnerGuess,
-                ),
-              ),
+          : AnswerFace(
+              text: myAnswer,
+              onTap: pair == PairState.mine
+                  ? answer
+                  : () => readAnswer(
+                        context,
+                        title: 'Your answer',
+                        answer: myAnswer,
+                        guessTitle: '$partner guessed',
+                        guess: state.partnerGuess,
+                      ),
             ),
-      action: canTurn
-          ? DeckButton(label: 'Turn them over', onPressed: turn)
-          : pair == PairState.mine
-              ? DeckLink(
-                  label: 'Change your answer',
-                  onPressed: () => showAnswerSheet(context, state, partner),
-                )
-              : null,
+      action: pair == PairState.mine
+          ? DeckLink(label: 'Change your answer', onPressed: answer)
+          : null,
     );
   }
 }
 
-class _Turnable extends StatelessWidget {
-  const _Turnable({
-    required this.up,
-    required this.face,
-    required this.label,
-    this.onTurn,
+/// Seeing the pair is what settles the card on Home. Nothing to turn over.
+void _openOnce(
+  BuildContext context,
+  WidgetRef ref,
+  String id, {
+  required bool ready,
+}) {
+  if (!ready || ref.watch(turnedCardsProvider).contains(id)) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (context.mounted) ref.read(turnedCardsProvider.notifier).turn(id);
   });
-
-  final bool up;
-  final Widget face;
-  final String label;
-  final VoidCallback? onTurn;
-
-  @override
-  Widget build(BuildContext context) => FlipCard(
-        faceUp: up,
-        front: face,
-        back: Semantics(
-          label: label,
-          button: onTurn != null,
-          child: GestureDetector(onTap: onTurn, child: const CardBack()),
-        ),
-      );
 }
 
 class _PhotoPair extends ConsumerWidget {
@@ -399,40 +375,49 @@ class _PhotoPair extends ConsumerWidget {
     }
     final pair = photos.pair;
     final id = photoCardId(ref.watch(sharedDayProvider));
-    final ready = pair == PairState.both && photos.theirs != null;
-    final turned = ref.watch(turnedCardsProvider).contains(id);
-    final canTurn = ready && !turned;
-    void turn() {
-      HapticFeedback.mediumImpact();
-      ref.read(turnedCardsProvider.notifier).turn(id);
-    }
+    final theirs = photos.theirs;
+    _openOnce(context, ref, id,
+        ready: pair == PairState.both && theirs != null);
 
     void open(DailyPhoto photo, {required bool mine}) =>
         showPhoto(context, photo: photo, partner: partner, mine: mine);
     return CardPair(
-      title: photos.mine == null
-          ? 'Show $partner something from today'
-          : 'A photo from each of you',
+      title: photos.mine != null
+          ? 'A photo from each of you'
+          : pair == PairState.theirs
+              ? '$partner’s photo is waiting for yours'
+              : 'Show $partner something from today',
       partner: partner,
       theirStatus: _waitingFor(pair, mine: false),
       myStatus: photos.mine != null && photos.mine!.reactionEmoji != null
           ? '$partner reacted ${photos.mine!.reactionEmoji}'
           : _waitingFor(pair, mine: true),
-      theirs: pair == PairState.none || pair == PairState.mine
+      theirs: theirs == null &&
+              pair != PairState.theirs &&
+              pair != PairState.both
           ? CardPlace(label: 'Waiting for $partner')
-          : _Turnable(
-              up: ready && turned,
-              onTurn: canTurn ? turn : null,
-              label: '$partner’s photo, hidden',
-              face: photos.theirs == null
-                  ? const CardBack()
+          : FlipCard(
+              faceUp: theirs != null,
+              back: SealedCard(
+                what: Sealed.photo,
+                label: '$partner’s photo, locked',
+                action: pair == PairState.both
+                    ? 'Tap to open'
+                    : 'Add yours to unlock',
+                onTap: pair == PairState.both
+                    ? (coupleId == null
+                        ? null
+                        : () => ref.invalidate(todayPhotosProvider(coupleId)))
+                    : () => showAddPhoto(context),
+              ),
+              front: theirs == null
+                  ? const SizedBox.shrink()
                   : PhotoFace(
-                      photo: photos.theirs!,
+                      photo: theirs,
                       label: '$partner’s photo',
-                      onTap: () => open(photos.theirs!, mine: false),
+                      onTap: () => open(theirs, mine: false),
                     ),
             ),
-      // Your own photo holds no surprise, so it lies face up.
       mine: photos.mine == null
           ? YourTurn(
               label: 'Add your photo',
@@ -444,9 +429,6 @@ class _PhotoPair extends ConsumerWidget {
               label: 'Your photo',
               onTap: () => open(photos.mine!, mine: true),
             ),
-      action: canTurn
-          ? DeckButton(label: 'Turn it over', onPressed: turn)
-          : null,
     );
   }
 }

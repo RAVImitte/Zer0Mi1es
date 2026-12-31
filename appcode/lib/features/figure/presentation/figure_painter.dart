@@ -118,7 +118,11 @@ class FigureArt {
 
   /// Share of the arm the sleeve covers.
   double get _sleeve => switch (clothes.topKind) {
-        TopKind.tee || TopKind.dress => 0.42,
+        TopKind.tee ||
+        TopKind.dress ||
+        TopKind.polo ||
+        TopKind.jersey ||
+        TopKind.cropTop => 0.42,
         TopKind.tank => 0,
         _ => 0.9,
       };
@@ -173,7 +177,9 @@ class FigureArt {
     towards(math.max(pose.reach, pose.offer), const Offset(84, 192),
         const Offset(48, 184));
     towards(pose.wrap, const Offset(86, 204), const Offset(44, 188));
-    _arm(canvas, const Offset(116, 160), bend, hand);
+    const shoulder = Offset(116, 160);
+    _arm(canvas, shoulder, bend, hand);
+    _wrist(canvas, shoulder, bend, hand);
     if (pose.offer > 0.2) {
       canvas.save();
       canvas.translate(hand.dx, hand.dy);
@@ -184,6 +190,33 @@ class FigureArt {
       canvas.drawCircle(hand, 9.5, Paint()..color = figure.skinTone);
       canvas.drawCircle(hand, 9.5, _ink);
     }
+  }
+
+  /// A watch or bracelet, on the arm that never holds anything. It follows the
+  /// arm, so it stays put through waves, hugs and holding hands.
+  void _wrist(Canvas canvas, Offset shoulder, Offset bend, Offset hand) {
+    final watch = figure.extras.contains(Extra.watch);
+    if (!watch && !figure.extras.contains(Extra.bracelet)) return;
+    final arm = (Path()
+          ..moveTo(shoulder.dx, shoulder.dy)
+          ..quadraticBezierTo(bend.dx, bend.dy, hand.dx, hand.dy))
+        .computeMetrics()
+        .first;
+    final at = arm.getTangentForOffset(arm.length - 12)!;
+    canvas.save();
+    canvas.translate(at.position.dx, at.position.dy);
+    canvas.rotate(math.atan2(at.vector.dy, at.vector.dx) - math.pi / 2);
+    if (watch) {
+      _shape(canvas, _round(-12, -4.5, 24, 9, 3), AppColors.ink);
+      _shape(canvas, Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 8)),
+          Colors.white);
+      canvas.drawLine(Offset.zero, const Offset(0, -4.5), _ink..strokeWidth = 2);
+      canvas.drawLine(Offset.zero, const Offset(3, 1), _ink..strokeWidth = 2);
+    } else {
+      _shape(canvas, _round(-12, -3.5, 24, 7, 3.5), AppColors.sun);
+      _shape(canvas, heartPath(const Offset(0, 2), 5), AppColors.red);
+    }
+    canvas.restore();
   }
 
   // Clothes --------------------------------------------------------------
@@ -288,6 +321,46 @@ class FigureArt {
           (118.0, 110.0), (140.0, 140.0), (162.0, 170.0), //
         ]) {
           canvas.drawLine(Offset(a, 222), Offset(b, 250), detail);
+        }
+      case BottomKind.longSkirt:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(102, 204)
+            ..lineTo(178, 204)
+            ..lineTo(192, 274)
+            ..quadraticBezierTo(140, 286, 88, 274)
+            ..close(),
+          cloth,
+        );
+        for (final (a, b) in const [
+          (120.0, 110.0), (140.0, 140.0), (160.0, 170.0), //
+        ]) {
+          canvas.drawLine(Offset(a, 226), Offset(b, 274), detail);
+        }
+      case BottomKind.leggings:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(102, 204)
+            ..lineTo(178, 204)
+            ..quadraticBezierTo(178, 244, 171, 272)
+            ..lineTo(150, 272)
+            ..lineTo(141, 236)
+            ..lineTo(139, 236)
+            ..lineTo(130, 272)
+            ..lineTo(109, 272)
+            ..quadraticBezierTo(102, 244, 102, 204)
+            ..close(),
+          cloth,
+        );
+        canvas.drawLine(const Offset(110, 265), const Offset(130, 265), detail);
+        canvas.drawLine(const Offset(150, 265), const Offset(170, 265), detail);
+      case BottomKind.cargos:
+        _shape(canvas, trousers(277, -3), cloth);
+        for (final x in const [99.0, 159.0]) {
+          _shape(canvas, _round(x, 234, 22, 22, 4), _lighter(cloth, 0.16));
+          canvas.drawLine(Offset(x + 2, 241), Offset(x + 20, 241), detail);
         }
     }
   }
@@ -507,10 +580,155 @@ class FigureArt {
                 const Radius.circular(5))),
           _lighter(cloth, 0.55),
         );
+      case TopKind.polo:
+        _shape(canvas, _bodice(215), cloth);
+        _neck(canvas, depth: 12, pointed: true);
+        for (final side in const [1.0, -1.0]) {
+          double x(double v) => 140 + side * v;
+          _shape(
+            canvas,
+            Path()
+              ..moveTo(x(15), 139)
+              ..lineTo(x(1), 158)
+              ..lineTo(x(14), 163)
+              ..lineTo(x(24), 146)
+              ..close(),
+            _lighter(cloth, 0.6),
+          );
+        }
+        canvas.drawLine(const Offset(140, 160), const Offset(140, 184), line);
+        _buttons(canvas, const [168, 178], _detail(cloth));
+        canvas.drawPath(heartPath(const Offset(161, 178), 4.5),
+            Paint()..color = _lighter(cloth, 0.7));
+      case TopKind.jersey:
+        final kit = _bodice(216);
+        _shape(canvas, kit, cloth);
+        canvas.save();
+        canvas.clipPath(kit);
+        for (final x in const [100.0, 172.0]) {
+          canvas.drawRect(Rect.fromLTWH(x, 164, 8, 60),
+              Paint()..color = _lighter(cloth, 0.75));
+        }
+        canvas.restore();
+        canvas.drawPath(kit, _ink);
+        _neck(canvas, depth: 15, pointed: true);
+        // A big number 7.
+        final seven = Path()
+          ..moveTo(130, 176)
+          ..lineTo(150, 176)
+          ..lineTo(137, 204);
+        canvas.drawPath(seven, _ink..strokeWidth = 9);
+        canvas.drawPath(
+            seven,
+            _ink
+              ..strokeWidth = 5
+              ..color = Colors.white);
+      case TopKind.blazer:
+        _shape(canvas, _bodice(214), Colors.white);
+        _neck(canvas, depth: 10, pointed: true);
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(135, 156)
+            ..lineTo(145, 156)
+            ..lineTo(143, 164)
+            ..lineTo(147, 192)
+            ..lineTo(140, 201)
+            ..lineTo(133, 192)
+            ..lineTo(137, 164)
+            ..close(),
+          AppColors.red,
+        );
+        for (final side in const [1.0, -1.0]) {
+          double x(double v) => 140 + side * v;
+          _shape(
+            canvas,
+            Path()
+              ..moveTo(x(20), 142)
+              ..quadraticBezierTo(x(40), 145, x(40), 164)
+              ..lineTo(x(44), 222)
+              ..quadraticBezierTo(x(20), 228, x(6), 222)
+              ..lineTo(x(1), 198)
+              ..close(),
+            cloth,
+          );
+          _shape(
+            canvas,
+            Path()
+              ..moveTo(x(18), 140)
+              ..lineTo(x(1), 198)
+              ..lineTo(x(24), 174)
+              ..lineTo(x(20), 166)
+              ..lineTo(x(29), 162)
+              ..lineTo(x(27), 144)
+              ..close(),
+            _lighter(cloth, 0.2),
+          );
+          canvas.drawLine(Offset(x(18), 206), Offset(x(33), 204), line);
+        }
+        canvas.drawCircle(
+            const Offset(140, 207), 3, Paint()..color = _detail(cloth));
+      case TopKind.blouse:
+        _shape(canvas, _bodice(212, flare: 5), cloth);
+        _neck(canvas, depth: 20);
+        // A soft bow at the neck and gathers below it.
+        for (final side in const [1.0, -1.0]) {
+          double x(double v) => 140 + side * v;
+          _shape(
+            canvas,
+            Path()
+              ..moveTo(x(0), 164)
+              ..quadraticBezierTo(x(12), 150, x(22), 158)
+              ..quadraticBezierTo(x(24), 170, x(0), 164)
+              ..close(),
+            _lighter(cloth, 0.55),
+          );
+          canvas.drawLine(Offset(x(2), 168), Offset(x(8), 184), _ink);
+          canvas.drawLine(Offset(x(22), 192), Offset(x(26), 214), line);
+        }
+        canvas.drawCircle(const Offset(140, 165), 4, Paint()..color = AppColors.ink);
+      case TopKind.cropTop:
+        _shape(canvas, _bodice(207), figure.skinTone);
+        canvas.drawLine(const Offset(140, 199), const Offset(140, 203),
+            _ink..strokeWidth = 2.4);
+        _shape(canvas, _bodice(187), cloth);
+        _neck(canvas, depth: 18);
+        canvas.drawPath(
+          Path()
+            ..moveTo(101, 182)
+            ..quadraticBezierTo(140, 191, 179, 182),
+          line,
+        );
     }
   }
 
   void _neckwear(Canvas canvas) {
+    if (figure.extras.contains(Extra.bag)) {
+      final strap = Path()
+        ..moveTo(119, 146)
+        ..lineTo(166, 200);
+      canvas.drawPath(strap, _ink..strokeWidth = 8);
+      canvas.drawPath(
+          strap,
+          _ink
+            ..strokeWidth = 3
+            ..color = AppColors.blush);
+      _shape(canvas, _round(148, 194, 36, 27, 8), AppColors.blush);
+      canvas.drawLine(const Offset(149, 205), const Offset(183, 205), _ink);
+      canvas.drawCircle(const Offset(166, 206), 3.4, Paint()..color = AppColors.sun);
+      canvas.drawCircle(const Offset(166, 206), 3.4, _ink..strokeWidth = 2);
+    }
+    if (figure.extras.contains(Extra.chain)) {
+      final links = Path()
+        ..moveTo(120, 145)
+        ..quadraticBezierTo(140, 182, 160, 145);
+      canvas.drawPath(links, _ink..strokeWidth = 7);
+      canvas.drawPath(
+          links,
+          _ink
+            ..strokeWidth = 3.4
+            ..color = AppColors.sun);
+    }
     if (figure.extras.contains(Extra.necklace)) {
       canvas.drawPath(
         Path()
@@ -546,9 +764,55 @@ class FigureArt {
   // Head -----------------------------------------------------------------
 
   bool get _hairFallsBehind =>
-      figure.hair == HairStyle.long ||
-      figure.hair == HairStyle.locs ||
-      figure.hair == HairStyle.covered;
+      figure.hair == HairStyle.long || figure.hair == HairStyle.locs;
+
+  /// What shows where hair would be.
+  Color get _headTone => switch (figure.hair) {
+        HairStyle.covered => figure.scarfTone,
+        HairStyle.bald => figure.skinTone,
+        _ => figure.hairTone,
+      };
+
+  /// One rope of hair, with its twists and sometimes a gold cuff.
+  void _loc(Canvas canvas, Offset from, Offset bend, Offset to,
+      {double width = 12, double? cuff, bool twisted = true}) {
+    final rope = Path()
+      ..moveTo(from.dx, from.dy)
+      ..quadraticBezierTo(bend.dx, bend.dy, to.dx, to.dy);
+    canvas.drawPath(rope, _ink..strokeWidth = width + _line * 2);
+    canvas.drawPath(
+        rope,
+        _ink
+          ..strokeWidth = width
+          ..color = figure.hairTone);
+    final metric = rope.computeMetrics().first;
+    final twist = _ink
+      ..strokeWidth = 1.8
+      ..color = _detail(figure.hairTone).withValues(alpha: 0.55);
+    for (var d = 16.0; twisted && d < metric.length - 8; d += 17) {
+      final at = metric.getTangentForOffset(d)!;
+      final along = at.vector / at.vector.distance;
+      final across = Offset(-along.dy, along.dx) * (width * 0.3);
+      canvas.drawLine(at.position - across - along * 2,
+          at.position + across + along * 2, twist);
+    }
+    if (cuff == null) return;
+    final ring = metric.extractPath(
+        metric.length * cuff - 3.5, metric.length * cuff + 3.5);
+    canvas.drawPath(
+        ring,
+        _ink
+          ..strokeCap = StrokeCap.butt
+          ..strokeWidth = width + 6);
+    final gold = metric.extractPath(
+        metric.length * cuff - 2, metric.length * cuff + 2);
+    canvas.drawPath(
+        gold,
+        _ink
+          ..strokeCap = StrokeCap.butt
+          ..strokeWidth = width + 3
+          ..color = AppColors.sun);
+  }
 
   void _pose(Canvas canvas) {
     canvas.translate(140, 140);
@@ -568,18 +832,19 @@ class FigureArt {
       ..cubicTo(180, 34, 200, 60, 188, 156)
       ..close();
     if (figure.hair == HairStyle.locs) {
-      _shape(canvas, Path()..addOval(const Rect.fromLTWH(83, 38, 114, 92)),
-          figure.hairTone);
-      for (final x in const [90.0, 102.0, 178.0, 190.0]) {
-        _shape(
-          canvas,
-          Path()
-            ..addRRect(RRect.fromRectAndRadius(
-              Rect.fromLTWH(x - 7, 70, 14, 88),
-              const Radius.circular(7),
-            )),
-          figure.hairTone,
-        );
+      _shape(
+        canvas,
+        Path()
+          ..moveTo(98, 140)
+          ..cubicTo(84, 66, 100, 37, 140, 37)
+          ..cubicTo(180, 37, 196, 66, 182, 140)
+          ..close(),
+        Color.lerp(figure.hairTone, AppColors.ink, 0.3)!,
+      );
+      for (final side in const [1.0, -1.0]) {
+        Offset at(double x, double y) => Offset(140 + side * x, y);
+        _loc(canvas, at(30, 62), at(43, 100), at(35, 163));
+        _loc(canvas, at(36, 62), at(56, 100), at(48, 153), cuff: 0.86);
       }
     } else {
       _shape(canvas, fall, figure.hairTone);
@@ -603,9 +868,15 @@ class FigureArt {
     if (figure.hair == HairStyle.bun) {
       _shape(
         canvas,
-        Path()..addOval(const Rect.fromLTWH(120, 20, 40, 34)),
+        Path()..addOval(const Rect.fromLTWH(117, 17, 46, 38)),
         figure.hairTone,
       );
+      final swirl = _ink
+        ..strokeWidth = 2.2
+        ..color = _detail(figure.hairTone);
+      canvas
+        ..drawArc(const Rect.fromLTWH(124, 23, 32, 27), 3.5, 2.4, false, swirl)
+        ..drawArc(const Rect.fromLTWH(132, 29, 16, 14), 0.2, 3.6, false, swirl);
     }
     if (figure.hair == HairStyle.curly) {
       final cloud = Path();
@@ -620,8 +891,60 @@ class FigureArt {
       canvas.drawPath(cloud, Paint()..color = figure.hairTone);
     }
 
+    if (figure.hair == HairStyle.pigtails) {
+      for (final x in const [95.0, 185.0]) {
+        _shape(
+          canvas,
+          Path()..addOval(Rect.fromCenter(center: Offset(x, 60), width: 36, height: 44)),
+          figure.hairTone,
+        );
+      }
+    }
+    if (figure.hair == HairStyle.ponytail) {
+      _shape(
+        canvas,
+        Path()
+          ..moveTo(160, 48)
+          ..cubicTo(204, 26, 212, 84, 197, 138)
+          ..cubicTo(186, 126, 188, 92, 166, 78)
+          ..close(),
+        figure.hairTone,
+      );
+    }
+
+    if (figure.hair == HairStyle.covered) {
+      // The end of the scarf, resting on the chest.
+      final cloth = figure.scarfTone;
+      _shape(
+        canvas,
+        Path()
+          ..moveTo(102, 126)
+          ..cubicTo(92, 146, 93, 158, 101, 164)
+          ..quadraticBezierTo(124, 182, 150, 174)
+          ..quadraticBezierTo(178, 168, 182, 156)
+          ..cubicTo(187, 146, 184, 136, 178, 126)
+          ..close(),
+        cloth,
+      );
+      final fold = _ink
+        ..strokeWidth = 2.2
+        ..color = _detail(cloth);
+      canvas
+        ..drawPath(
+            Path()
+              ..moveTo(107, 146)
+              ..quadraticBezierTo(126, 164, 156, 158),
+            fold)
+        ..drawPath(
+            Path()
+              ..moveTo(124, 152)
+              ..quadraticBezierTo(146, 158, 171, 148),
+            fold);
+    }
+
     // Ears sit behind the face.
     final ears = figure.hair != HairStyle.covered &&
+        figure.hair != HairStyle.bun &&
         figure.hair != HairStyle.long &&
         figure.hair != HairStyle.bob;
     if (ears) {
@@ -640,6 +963,7 @@ class FigureArt {
     if (figure.beard) _beard(canvas);
     _cheeks(canvas);
     _features(canvas);
+    if (figure.extras.contains(Extra.moustache)) _moustache(canvas);
     _frontHair(canvas);
     if (figure.extras.contains(Extra.earrings)) {
       for (final x in const [102.0, 178.0]) {
@@ -672,6 +996,22 @@ class FigureArt {
     );
   }
 
+  void _moustache(Canvas canvas) => _shape(
+        canvas,
+        Path()
+          ..moveTo(140, 105)
+          ..quadraticBezierTo(148, 101, 154, 106)
+          ..quadraticBezierTo(158, 109, 162, 106)
+          ..quadraticBezierTo(158, 115, 150, 113)
+          ..quadraticBezierTo(143, 112, 140, 109)
+          ..quadraticBezierTo(137, 112, 130, 113)
+          ..quadraticBezierTo(122, 115, 118, 106)
+          ..quadraticBezierTo(122, 109, 126, 106)
+          ..quadraticBezierTo(132, 101, 140, 105)
+          ..close(),
+        figure.hairTone,
+      );
+
   void _cheeks(Canvas canvas) {
     final glow = Paint()
       ..color = Color.lerp(const Color(0x73FF7FA5), const Color(0xE6FF5C8D),
@@ -701,7 +1041,35 @@ class FigureArt {
             ..close(),
           tone,
         );
-      case HairStyle.long || HairStyle.locs:
+      case HairStyle.locs:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(101, 88)
+            ..quadraticBezierTo(99, 39, 140, 39)
+            ..quadraticBezierTo(181, 39, 179, 88)
+            ..quadraticBezierTo(166, 66, 140, 60)
+            ..quadraticBezierTo(114, 66, 101, 88)
+            ..close(),
+          tone,
+        );
+        final rows = _ink
+          ..strokeWidth = 2
+          ..color = _detail(tone);
+        for (final side in const [1.0, -1.0]) {
+          Offset at(double x, double y) => Offset(140 + side * x, y);
+          for (final (x, y) in const [(13.0, 60.0), (25.0, 65.0)]) {
+            canvas.drawLine(at(x * 0.45, 43), at(x, y), rows);
+          }
+          _loc(canvas, at(34, 74), at(43, 100), at(37, 134),
+              width: 11, cuff: side > 0 ? 0.8 : null);
+        }
+        // Two short ones fall over the forehead.
+        _loc(canvas, const Offset(137, 52), const Offset(122, 58),
+            const Offset(116, 76), width: 10, twisted: false);
+        _loc(canvas, const Offset(143, 52), const Offset(157, 58),
+            const Offset(162, 76), width: 10, twisted: false);
+      case HairStyle.long:
         _shape(
           canvas,
           Path()
@@ -714,17 +1082,34 @@ class FigureArt {
           tone,
         );
       case HairStyle.bun:
+        // A soft fringe, and a strand on each side of the face.
         _shape(
           canvas,
           Path()
-            ..moveTo(105, 88)
-            ..quadraticBezierTo(104, 42, 140, 42)
-            ..quadraticBezierTo(176, 42, 175, 88)
-            ..quadraticBezierTo(166, 62, 140, 62)
-            ..quadraticBezierTo(114, 62, 105, 88)
+            ..moveTo(101, 116)
+            ..cubicTo(94, 62, 106, 40, 140, 40)
+            ..cubicTo(174, 40, 186, 62, 179, 116)
+            ..quadraticBezierTo(170, 110, 169, 94)
+            ..quadraticBezierTo(168, 85, 164, 78)
+            ..quadraticBezierTo(158, 85, 151, 80)
+            ..quadraticBezierTo(145, 86, 138, 80)
+            ..quadraticBezierTo(131, 86, 126, 80)
+            ..quadraticBezierTo(120, 85, 116, 78)
+            ..quadraticBezierTo(112, 85, 111, 94)
+            ..quadraticBezierTo(110, 110, 101, 116)
             ..close(),
           tone,
         );
+        final strands = _ink
+          ..strokeWidth = 2
+          ..color = _detail(tone);
+        for (final (from, to) in const [
+          (Offset(128, 62), Offset(126, 75)), (Offset(140, 60), Offset(139, 75)), //
+          (Offset(152, 62), Offset(152, 75)),
+        ]) {
+          canvas.drawLine(from, to, strands);
+        }
+        _shape(canvas, _round(123, 38, 34, 10, 5), AppColors.blush);
       case HairStyle.bob:
         _shape(
           canvas,
@@ -759,17 +1144,215 @@ class FigureArt {
           tone,
         );
       case HairStyle.covered:
-        final wrap = Path()
-          ..fillType = PathFillType.evenOdd
-          ..moveTo(94, 146)
-          ..cubicTo(82, 58, 104, 34, 140, 34)
-          ..cubicTo(176, 34, 198, 58, 186, 146)
-          ..quadraticBezierTo(140, 170, 94, 146)
-          ..close()
-          ..addOval(const Rect.fromLTWH(111, 62, 58, 70));
-        _shape(canvas, wrap, tone);
+        final cloth = figure.scarfTone;
+        // The band underneath shows a little at the forehead.
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(106, 84)
+            ..quadraticBezierTo(112, 69, 140, 69)
+            ..quadraticBezierTo(168, 69, 174, 84)
+            ..lineTo(174, 48)
+            ..lineTo(106, 48)
+            ..close(),
+          Color.lerp(cloth, AppColors.ink, 0.22)!,
+        );
+        _shape(
+          canvas,
+          Path()
+            ..fillType = PathFillType.evenOdd
+            ..moveTo(140, 35)
+            ..cubicTo(180, 35, 191, 64, 188, 98)
+            ..cubicTo(186, 126, 166, 148, 140, 149)
+            ..cubicTo(114, 148, 94, 126, 92, 98)
+            ..cubicTo(89, 64, 100, 35, 140, 35)
+            ..close()
+            ..moveTo(140, 62)
+            ..cubicTo(162, 62, 172, 78, 172, 98)
+            ..cubicTo(172, 120, 158, 135, 140, 135)
+            ..cubicTo(122, 135, 108, 120, 108, 98)
+            ..cubicTo(108, 78, 118, 62, 140, 62)
+            ..close(),
+          cloth,
+        );
+        final fold = _ink
+          ..strokeWidth = 2.2
+          ..color = _detail(cloth);
+        canvas
+          ..drawPath(
+              Path()
+                ..moveTo(150, 43)
+                ..quadraticBezierTo(178, 52, 180, 88),
+              fold)
+          ..drawPath(
+              Path()
+                ..moveTo(99, 82)
+                ..quadraticBezierTo(97, 114, 120, 137),
+              fold);
+        _shape(canvas, heartPath(const Offset(168, 134), 5.5), AppColors.sun);
       case HairStyle.bald:
         break;
+      case HairStyle.quiff:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(104, 88)
+            ..cubicTo(98, 66, 100, 52, 108, 44)
+            ..cubicTo(108, 20, 150, 12, 168, 24)
+            ..cubicTo(180, 30, 184, 60, 176, 88)
+            ..quadraticBezierTo(172, 70, 163, 63)
+            ..quadraticBezierTo(140, 68, 116, 60)
+            ..quadraticBezierTo(108, 70, 104, 88)
+            ..close(),
+          tone,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(122, 44)
+            ..quadraticBezierTo(142, 28, 164, 38),
+          _ink
+            ..color = _detail(tone)
+            ..strokeWidth = 2.6,
+        );
+      case HairStyle.fade:
+        // Shaved sides, then a flat block on top.
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(106, 84)
+            ..quadraticBezierTo(105, 47, 140, 47)
+            ..quadraticBezierTo(175, 47, 174, 84)
+            ..quadraticBezierTo(168, 64, 140, 64)
+            ..quadraticBezierTo(112, 64, 106, 84)
+            ..close(),
+          Color.lerp(figure.skinTone, tone, 0.45)!,
+        );
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(109, 62)
+            ..lineTo(106, 44)
+            ..quadraticBezierTo(107, 29, 122, 29)
+            ..quadraticBezierTo(140, 26, 158, 29)
+            ..quadraticBezierTo(173, 29, 174, 44)
+            ..lineTo(171, 62)
+            ..quadraticBezierTo(140, 56, 110, 62)
+            ..close(),
+          tone,
+        );
+      case HairStyle.spiky:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(104, 88)
+            ..lineTo(93, 58)
+            ..lineTo(107, 54)
+            ..lineTo(104, 32)
+            ..lineTo(122, 40)
+            ..lineTo(132, 18)
+            ..lineTo(145, 37)
+            ..lineTo(162, 21)
+            ..lineTo(165, 43)
+            ..lineTo(185, 42)
+            ..lineTo(178, 62)
+            ..lineTo(176, 88)
+            ..quadraticBezierTo(171, 72, 163, 65)
+            ..lineTo(151, 75)
+            ..lineTo(141, 64)
+            ..lineTo(128, 75)
+            ..lineTo(118, 65)
+            ..quadraticBezierTo(108, 74, 104, 88)
+            ..close(),
+          tone,
+        );
+      case HairStyle.messy:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(99, 98)
+            ..cubicTo(84, 62, 98, 34, 122, 36)
+            ..quadraticBezierTo(130, 22, 146, 32)
+            ..cubicTo(176, 26, 196, 58, 181, 98)
+            ..quadraticBezierTo(174, 88, 173, 76)
+            ..quadraticBezierTo(167, 87, 156, 85)
+            ..quadraticBezierTo(159, 77, 154, 70)
+            ..quadraticBezierTo(147, 86, 131, 84)
+            ..quadraticBezierTo(135, 77, 130, 71)
+            ..quadraticBezierTo(122, 86, 109, 84)
+            ..quadraticBezierTo(106, 92, 99, 98)
+            ..close(),
+          tone,
+        );
+      case HairStyle.pixie:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(101, 108)
+            ..cubicTo(86, 54, 108, 32, 142, 34)
+            ..cubicTo(176, 34, 192, 58, 179, 106)
+            ..quadraticBezierTo(171, 96, 171, 78)
+            ..quadraticBezierTo(166, 66, 158, 60)
+            ..quadraticBezierTo(142, 84, 110, 84)
+            ..quadraticBezierTo(110, 98, 101, 108)
+            ..close(),
+          tone,
+        );
+      case HairStyle.ponytail:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(105, 90)
+            ..quadraticBezierTo(102, 40, 140, 40)
+            ..quadraticBezierTo(178, 40, 175, 90)
+            ..quadraticBezierTo(170, 66, 152, 60)
+            ..quadraticBezierTo(132, 80, 105, 90)
+            ..close(),
+          tone,
+        );
+        _shape(
+          canvas,
+          Path()..addOval(const Rect.fromLTWH(168, 46, 15, 17)),
+          AppColors.red,
+        );
+      case HairStyle.braids || HairStyle.pigtails:
+        if (figure.hair == HairStyle.braids) {
+          for (final x in const [98.0, 182.0]) {
+            for (final y in const [106.0, 120.0, 134.0, 148.0]) {
+              _shape(
+                canvas,
+                Path()
+                  ..addOval(Rect.fromCenter(
+                      center: Offset(x, y), width: 19, height: 17)),
+                tone,
+              );
+            }
+            _shape(canvas, _round(x - 6, 155, 12, 8, 3), AppColors.red);
+          }
+        }
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(102, 100)
+            ..quadraticBezierTo(98, 40, 140, 40)
+            ..quadraticBezierTo(182, 40, 178, 100)
+            ..quadraticBezierTo(172, 72, 140, 60)
+            ..quadraticBezierTo(108, 72, 102, 100)
+            ..close(),
+          tone,
+        );
+        canvas.drawLine(
+            const Offset(140, 42), const Offset(140, 60), _ink..strokeWidth = 2.4);
+        if (figure.hair == HairStyle.pigtails) {
+          for (final x in const [107.0, 173.0]) {
+            _shape(
+              canvas,
+              Path()
+                ..addOval(Rect.fromCenter(
+                    center: Offset(x, 58), width: 12, height: 14)),
+              AppColors.red,
+            );
+          }
+        }
     }
   }
 
@@ -1011,7 +1594,7 @@ class FigureArt {
               ..lineTo(x(31), 16)
               ..lineTo(x(40), 62)
               ..close(),
-            figure.hair == HairStyle.bald ? AppColors.ink : figure.hairTone,
+            figure.hair == HairStyle.bald ? AppColors.ink : _headTone,
           );
           canvas.drawPath(
             Path()
@@ -1022,6 +1605,160 @@ class FigureArt {
             Paint()..color = AppColors.blush,
           );
         }
+      case Headwear.backCap:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(97, 74)
+            ..quadraticBezierTo(98, 26, 140, 26)
+            ..quadraticBezierTo(182, 26, 183, 74)
+            ..quadraticBezierTo(140, 60, 97, 74)
+            ..close(),
+          AppColors.red,
+        );
+        // The gap above the strap, where the hair shows.
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(122, 66)
+            ..quadraticBezierTo(124, 46, 140, 46)
+            ..quadraticBezierTo(156, 46, 158, 66)
+            ..quadraticBezierTo(140, 63, 122, 66)
+            ..close(),
+          _headTone,
+        );
+      case Headwear.bucket:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(106, 62)
+            ..lineTo(113, 28)
+            ..quadraticBezierTo(140, 19, 167, 28)
+            ..lineTo(174, 62)
+            ..close(),
+          const Color(0xFFE8D9C4),
+        );
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(106, 54)
+            ..quadraticBezierTo(140, 46, 174, 54)
+            ..lineTo(192, 80)
+            ..quadraticBezierTo(140, 60, 88, 80)
+            ..close(),
+          const Color(0xFFD3BE9F),
+        );
+      case Headwear.turban:
+        const cloth = Color(0xFFEB8A3C);
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(97, 82)
+            ..cubicTo(84, 34, 112, 13, 140, 13)
+            ..cubicTo(168, 13, 196, 34, 183, 82)
+            ..quadraticBezierTo(170, 72, 140, 64)
+            ..quadraticBezierTo(110, 72, 97, 82)
+            ..close(),
+          cloth,
+        );
+        final fold = _ink
+          ..color = _detail(cloth)
+          ..strokeWidth = 2.6;
+        for (final (rise, out) in const [(40.0, 40.0), (28.0, 34.0)]) {
+          for (final side in const [1.0, -1.0]) {
+            canvas.drawPath(
+              Path()
+                ..moveTo(140, rise + 4)
+                ..quadraticBezierTo(
+                    140 + side * 26, rise + 2, 140 + side * out, rise + 24),
+              fold,
+            );
+          }
+        }
+      case Headwear.hairband:
+        final band = Path()
+          ..moveTo(103, 78)
+          ..cubicTo(106, 34, 174, 34, 177, 78);
+        canvas.drawPath(band, _ink..strokeWidth = 13);
+        canvas.drawPath(
+            band,
+            _ink
+              ..strokeWidth = 7
+              ..color = AppColors.red);
+      case Headwear.sunHat:
+        const straw = Color(0xFFF3D592);
+        _shape(
+          canvas,
+          Path()
+            ..addOval(Rect.fromCenter(
+                center: const Offset(140, 62), width: 124, height: 26)),
+          straw,
+        );
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(107, 60)
+            ..cubicTo(106, 14, 174, 14, 173, 60)
+            ..quadraticBezierTo(140, 70, 107, 60)
+            ..close(),
+          straw,
+        );
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(107, 48)
+            ..quadraticBezierTo(140, 58, 173, 48)
+            ..lineTo(173, 60)
+            ..quadraticBezierTo(140, 70, 107, 60)
+            ..close(),
+          AppColors.red,
+        );
+      case Headwear.party:
+        final cone = Path()
+          ..moveTo(140, 6)
+          ..quadraticBezierTo(157, 34, 169, 56)
+          ..quadraticBezierTo(140, 68, 111, 56)
+          ..quadraticBezierTo(123, 34, 140, 6)
+          ..close();
+        _shape(canvas, cone, AppColors.sky);
+        canvas
+          ..save()
+          ..clipPath(cone);
+        for (final y in const [22.0, 40.0, 58.0]) {
+          canvas.drawPath(
+            Path()
+              ..moveTo(108, y + 4)
+              ..quadraticBezierTo(140, y + 14, 172, y - 6),
+            _ink
+              ..color = AppColors.sun
+              ..strokeWidth = 7,
+          );
+        }
+        canvas
+          ..restore()
+          ..drawPath(cone, _ink);
+        _shape(
+          canvas,
+          Path()
+            ..addOval(Rect.fromCircle(center: const Offset(140, 8), radius: 8)),
+          AppColors.red,
+        );
+      case Headwear.tiara:
+        _shape(
+          canvas,
+          Path()
+            ..moveTo(112, 54)
+            ..lineTo(108, 30)
+            ..lineTo(125, 39)
+            ..lineTo(140, 18)
+            ..lineTo(155, 39)
+            ..lineTo(172, 30)
+            ..lineTo(168, 54)
+            ..quadraticBezierTo(140, 42, 112, 54)
+            ..close(),
+          AppColors.sun,
+        );
+        _shape(canvas, heartPath(const Offset(140, 36), 5), AppColors.red);
     }
   }
 

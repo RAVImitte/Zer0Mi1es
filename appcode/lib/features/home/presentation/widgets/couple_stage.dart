@@ -10,6 +10,9 @@ import '../../../../core/utils/partner_scene.dart';
 import '../../../figure/domain/figure.dart';
 import '../../../figure/domain/figure_pose.dart';
 import '../../../figure/presentation/figure_painter.dart';
+import '../../../pet/pet.dart';
+import '../../../pet/pet_painter.dart';
+import '../../../pet/pet_pose.dart';
 import '../../../together/touch_provider.dart';
 
 /// What the painter needs to know about one person.
@@ -26,6 +29,71 @@ class StagePerson {
   final Clothes clothes;
   final FaceMood mood;
   final PartnerScene scene;
+
+  /// Room from the soles to the top of the hair or hat, at the highest hop.
+  double get reach {
+    final hat = switch (figure.headwear) {
+      Headwear.party => 298.0,
+      Headwear.beanie => 288.0,
+      Headwear.catEars => 282.0,
+      Headwear.turban => 285.0,
+      Headwear.tiara => 280.0,
+      Headwear.bucket || Headwear.sunHat => 276.0,
+      _ => 272.0,
+    };
+    final hair = switch (figure.hair) {
+      HairStyle.quiff || HairStyle.spiky => 281.0,
+      HairStyle.bun => 281.0,
+      _ => 272.0,
+    };
+    return math.max(hat, hair) + (mood == FaceMood.excited ? 18 : 0);
+  }
+}
+
+/// The pet sits a little nearer to us than their shoes.
+const kPetInFront = 9.0;
+
+/// Small ones are drawn a little larger, so a newborn is still easy to see and
+/// a grown one never hides the hands they hold.
+double petScale(int stage, double person) =>
+    person * const [1.0, 1.25, 1.15, 1.1, 1.0, 0.98][stage];
+
+/// Where everyone stands in a scene of one size, so words and lines can point
+/// at the people the painter draws.
+@immutable
+class StagePlace {
+  StagePlace(
+    this.size, {
+    required double top,
+    required double bottom,
+    required StagePerson me,
+    StagePerson? partner,
+  }) : feet = size.height - bottom,
+       // Both are drawn to one scale, so the taller one decides.
+       scale = math.max(
+         0.2,
+         math.min(
+           (size.height - bottom - top) / math.max(me.reach, partner?.reach ?? 0),
+           size.width * 0.5 / 202,
+         ),
+       );
+
+  final Size size;
+  final double feet;
+  final double scale;
+
+  /// Under their name where there is room. What they hold is on the outside,
+  /// so in a narrow scene each stands a little further in.
+  double get outside => math.max(0.25, 115 * scale / size.width);
+
+  Offset get mine => Offset(size.width * outside, feet);
+  Offset get theirs => Offset(size.width * (1 - outside), feet);
+
+  /// A spot on your partner, in the units they are drawn in.
+  Offset onTheirs(double x, double y) =>
+      theirs + (Offset(x, y) - FigureArt.feet) * scale;
+
+  Offset get myHead => mine + Offset(0, (44 - FigureArt.feet.dy) * scale);
 }
 
 const _lengths = {
@@ -34,10 +102,12 @@ const _lengths = {
   'Sorry': 3.8,
   'Promise': 3.4,
   'Note': 2.4,
+  'Match': 3.6,
+  'Comfort': 3.6,
 };
 
-/// The two of them on one hill, each under their own sky. Partner left, you
-/// right. Moods keep moving; a kiss or hug plays out between them.
+/// The two of them on one hill, each under their own sky. You left,
+/// your partner right, as in "you and Mira". Moods keep moving; a kiss or hug plays out between them.
 class CoupleStage extends StatefulWidget {
   const CoupleStage({
     super.key,
@@ -46,7 +116,21 @@ class CoupleStage extends StatefulWidget {
     required this.top,
     required this.bottom,
     this.touch = const TouchState(),
+    this.pet,
+    this.aside = 0,
+    this.pull = 0,
   });
+
+  /// How far you and the pet have stepped out of the picture, to look at your
+  /// partner alone.
+  final double aside;
+
+  /// How far you have pulled the moon down over your side, or the sun when you
+  /// are asleep.
+  final double pull;
+
+  /// What they raise together, sitting in front of them.
+  final Pet? pet;
 
   /// Null while unpaired: an outline stands in.
   final StagePerson? partner;
@@ -68,6 +152,9 @@ class CoupleStageState extends State<CoupleStage>
   double _now = 0;
   double _painted = 0;
   double _gestureStart = 0;
+
+  /// When something last went into the pet's bowl.
+  double? _fedAt;
   Timer? _still;
   Completer<void>? _done;
 
@@ -88,6 +175,10 @@ class CoupleStageState extends State<CoupleStage>
   void didUpdateWidget(CoupleStage old) {
     super.didUpdateWidget(old);
     if (!_moves) _showTouch();
+    final before = old.pet, now = widget.pet;
+    if (before != null && now != null && now.bowl > before.bowl) {
+      _fedAt = _now;
+    }
   }
 
   @override
@@ -133,6 +224,7 @@ class CoupleStageState extends State<CoupleStage>
         from + ((on ? 1.0 : 0.0) - from) * step.clamp(0, 1);
     _frame
       ..time = _moves ? _now + 0.01 : 0
+      ..fed = _fedAt == null ? 1 : math.min(1, (_now - _fedAt!) / 1.6)
       ..mine = near(_frame.mine, widget.touch.mine)
       ..theirs = near(_frame.theirs, widget.touch.theirs)
       ..changed();
@@ -181,8 +273,11 @@ class CoupleStageState extends State<CoupleStage>
             frame: _frame,
             partner: widget.partner,
             me: widget.me,
+            pet: widget.pet,
             top: widget.top,
             bottom: widget.bottom,
+            aside: widget.aside,
+            pull: widget.pull,
           ),
           child: const SizedBox.expand(),
         ),
@@ -198,6 +293,9 @@ class _Frame extends ChangeNotifier {
   /// How far each hand is held out.
   double mine = 0;
   double theirs = 0;
+
+  /// How far the pet is through its happy jump. 1 when it isn't jumping.
+  double fed = 1;
 
   void changed() => notifyListeners();
 }
@@ -218,28 +316,34 @@ class _StagePainter extends CustomPainter {
     required this.me,
     required this.top,
     required this.bottom,
+    required this.aside,
+    required this.pull,
+    this.pet,
   }) : super(repaint: frame);
 
   final _Frame frame;
   final StagePerson? partner;
   final StagePerson me;
+  final Pet? pet;
   final double top;
   final double bottom;
-
-  static const _tall = 272.0;
+  final double aside;
+  final double pull;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final feet = size.height - bottom;
-    final scale = math.max(
-      0.2,
-      math.min((feet - top) / _tall, size.width * 0.5 / 202),
+    final place = StagePlace(
+      size,
+      top: top,
+      bottom: bottom,
+      me: me,
+      partner: partner,
     );
+    final feet = place.feet, scale = place.scale;
     _sky(canvas, size, feet);
+    if (pull > 0) _bedtime(canvas, size);
 
-    // What they hold is on the outside, so each stands a little further in.
-    const outside = 0.285;
-    final apart = size.width * (1 - 2 * outside);
+    final apart = place.theirs.dx - place.mine.dx;
     var mine = moodPose(me.mood, frame.time);
     final other = partner;
     var theirs = other == null
@@ -256,6 +360,27 @@ class _StagePainter extends CustomPainter {
     if (frame.theirs > 0.01) {
       theirs = FigurePose.lerp(theirs,
           const FigurePose(reach: 1, lean: 0.05, blush: 0.8), frame.theirs);
+    }
+    if (pull > 0) {
+      mine = FigurePose.lerp(
+        mine,
+        me.mood == FaceMood.asleep
+            // A good stretch in the morning, and nodding off at night.
+            ? const FigurePose(armsUp: 1, squash: -0.03, blush: 0.6)
+            : const FigurePose(squash: 0.05, tilt: 0.22, eyesShut: true),
+        pull,
+      );
+    }
+    final away = aside * size.width * 0.62;
+    final walk = aside > 0 && aside < 1
+        ? 6 * math.sin(aside * math.pi * 4).abs()
+        : 0.0;
+    if (walk > 0) {
+      mine = FigurePose.lerp(
+        mine,
+        FigurePose(hop: walk, face: FaceMood.happy),
+        0.9,
+      );
     }
     final together = math.min(frame.mine, frame.theirs);
     myShift = theirShift = closing(176) / 2 * together;
@@ -284,12 +409,14 @@ class _StagePainter extends CustomPainter {
       }
     }
 
-    final left = Offset(size.width * outside + theirShift, feet);
-    final right = Offset(size.width * (1 - outside) - myShift, feet);
+    final left = place.mine + Offset(myShift - away, 0);
+    final right = place.theirs - Offset(theirShift, 0);
     final hugging = type == 'Hug' && _there(p, 0.2, 0.84) > 0.5;
 
     void person(StagePerson who, FigurePose pose, Offset at,
-        {required bool mirrored, bool armOnly = false}) {
+        {bool armOnly = false}) {
+      // Everyone is drawn facing left, so whoever stands left is turned.
+      final mirrored = at == left;
       canvas.save();
       canvas.translate(at.dx, at.dy);
       canvas.scale(mirrored ? -scale : scale, scale);
@@ -299,7 +426,7 @@ class _StagePainter extends CustomPainter {
         clothes: who.clothes,
         mood: who.mood,
         pose: pose,
-        time: frame.time == 0 ? 0 : frame.time + (mirrored ? 1.3 : 0),
+        time: frame.time == 0 ? 0 : frame.time + (mirrored ? 0 : 1.3),
       );
       armOnly
           ? art.paintInnerArm(canvas)
@@ -308,15 +435,22 @@ class _StagePainter extends CustomPainter {
     }
 
     if (other == null) {
-      _missing(canvas, left, scale);
+      _missing(canvas, right, scale);
     } else {
-      person(other, theirs, left, mirrored: true);
+      person(other, theirs, right);
     }
-    person(me, mine, right, mirrored: false);
+    person(me, mine, left);
     if (hugging && other != null) {
-      person(other, theirs, left, mirrored: true, armOnly: true);
-      person(me, mine, right, mirrored: false, armOnly: true);
+      person(other, theirs, right, armOnly: true);
+      person(me, mine, left, armOnly: true);
     }
+
+    _pet(
+      canvas,
+      Offset(size.width / 2 - away * 1.1, feet + kPetInFront),
+      scale,
+      walk,
+    );
 
     final middle = Offset((left.dx + right.dx) / 2, feet);
     if (type != null) _effects(canvas, type, p, middle, left, right, scale);
@@ -332,6 +466,71 @@ class _StagePainter extends CustomPainter {
           i,
         );
       }
+    }
+  }
+
+  /// What the pet is doing right now, by what the two of them are doing.
+  PetPose _petPose(Pet one) {
+    final idle = me.mood == FaceMood.asleep && partner?.mood == FaceMood.asleep
+        ? petSleeps
+        : const PetPose();
+    final type = partner == null ? null : frame.type;
+    if (type != null) {
+      final p = frame.progress;
+      return PetPose.lerp(
+        idle,
+        petReacts(one.kind, type, p, to: frame.fromMe ? 1 : -1),
+        _ramp(p, 0, 0.08) * (1 - _ramp(p, 0.94, 1)),
+      );
+    }
+    final held = math.max(frame.mine, frame.theirs);
+    if (held < 0.01) return idle;
+    return PetPose.lerp(
+      idle,
+      petHoldsOn(
+        one.kind,
+        frame.time,
+        together: math.min(frame.mine, frame.theirs),
+        reaching: frame.theirs - frame.mine,
+      ),
+      held,
+    );
+  }
+
+  void _pet(Canvas canvas, Offset at, double scale, double walk) {
+    final one = pet;
+    if (one == null) return;
+    final p = frame.fed;
+    final jumping = p < 1;
+    final still = _petPose(one);
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..scale(petScale(one.stage, scale));
+    PetArt(
+      kind: one.kind,
+      stage: one.stage,
+      mood: one.mood,
+      time: frame.time == 0 ? 0 : frame.time + 0.6,
+      pose: walk > 0
+          ? PetPose(hop: walk, awake: true, look: -1)
+          : jumping && frame.type == null
+          ? PetPose(
+              hop: 14 * math.sin(p * math.pi * 3).abs() * (1 - p),
+              awake: true,
+              mood: PetMood.happy,
+            )
+          : still,
+    ).paint(canvas);
+    canvas.restore();
+    if (jumping) {
+      _heart(
+        canvas,
+        at + Offset(0, -(PetArt.tallest * 0.7 + 46 * p)) * scale,
+        12 * scale,
+        math.sin(p * math.pi),
+        0,
+      );
     }
   }
 
@@ -418,6 +617,35 @@ class _StagePainter extends CustomPainter {
         );
         return _Act(
             near: _there(p, 0.22, 0.84), sep: 176, giver: pose, taker: pose);
+      case 'Match':
+        // In, three jumps together with arms up, and back.
+        final party = _ramp(p, 0.18, 0.28) * (1 - _ramp(p, 0.78, 0.88));
+        FigurePose cheer(double late) => FigurePose(
+              hop: walking(0.18, 0.86) +
+                  26 * (math.sin((p - 0.2 - late) * 5 * math.pi)).abs() * party,
+              armsUp: party,
+              squash: 0.03 * party * math.cos((p - 0.2 - late) * 10 * math.pi),
+              blush: 0.9,
+              face: FaceMood.excited,
+            );
+        return _Act(
+            near: _there(p, 0.2, 0.86),
+            sep: 150,
+            giver: cheer(0),
+            taker: cheer(0.02));
+      case 'Comfort':
+        final close = _ramp(p, 0.2, 0.34) * (1 - _ramp(p, 0.8, 0.9));
+        final sway = 0.03 * math.sin(p * 16) * close;
+        FigurePose lean(double side) => FigurePose(
+              hop: walking(0.22, 0.86),
+              lean: 0.07 * close + sway * side,
+              tilt: 0.2 * close,
+              reach: 0.6 * _ramp(p, 0.04, 0.2) * (1 - _ramp(p, 0.8, 0.9)),
+              blush: close,
+              eyesShut: close > 0.6,
+            );
+        return _Act(
+            near: _there(p, 0.22, 0.86), sep: 104, giver: lean(1), taker: lean(-1));
       default:
         final caught = math.sin(_ramp(p, 0.62, 0.9) * math.pi);
         return _Act(
@@ -441,7 +669,7 @@ class _StagePainter extends CustomPainter {
   void _effects(Canvas canvas, String type, double p, Offset middle,
       Offset left, Offset right, double scale) {
     Offset up(double x, double y) => middle + Offset(x, -y) * scale;
-    final toRight = frame.fromMe ? -1.0 : 1.0;
+    final toRight = frame.fromMe ? 1.0 : -1.0;
     switch (type) {
       case 'Kiss':
         final big = _ramp(p, 0.4, 0.52) * (1 - _ramp(p, 0.72, 0.86));
@@ -477,7 +705,7 @@ class _StagePainter extends CustomPainter {
       case 'Sorry':
         final pop = _ramp(p, 0.58, 0.68) * (1 - _ramp(p, 0.84, 0.94));
         if (pop > 0) {
-          final taker = frame.fromMe ? left : right;
+          final taker = frame.fromMe ? right : left;
           _heart(canvas, taker + Offset(toRight * -14, -268) * scale,
               17 * scale * pop, 1, 0, outlined: true);
         }
@@ -498,10 +726,67 @@ class _StagePainter extends CustomPainter {
           }
           _heart(canvas, up(0, 118), 14 * scale * glow, 1, 0, outlined: true);
         }
+      case 'Match':
+        final random = math.Random(4);
+        const paper = [
+          AppColors.red,
+          AppColors.sun,
+          AppColors.sky,
+          AppColors.mint,
+          AppColors.blush,
+          Colors.white,
+        ];
+        for (var i = 0; i < 46; i++) {
+          final begin = 0.2 + random.nextDouble() * 0.22;
+          final side = random.nextDouble() * 2 - 1;
+          final rise = 150 + random.nextDouble() * 190;
+          final turn = random.nextDouble() * 6;
+          final life = ((p - begin) / 0.55).clamp(0.0, 1.0);
+          if (life <= 0 || life >= 1) continue;
+          final at = up(
+            side * 190 * math.sqrt(life) + 6 * math.sin(life * 14 + turn),
+            170 + rise * 4 * life * (1 - life) - 150 * life * life,
+          );
+          canvas
+            ..save()
+            ..translate(at.dx, at.dy)
+            ..rotate(turn + life * 9);
+          final ink = Paint()
+            ..color = paper[i % paper.length]
+                .withValues(alpha: (1 - life) < 0.2 ? (1 - life) * 5 : 1);
+          if (i % 3 == 0) {
+            canvas.drawPath(heartPath(Offset.zero, 9 * scale), ink);
+          } else {
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(
+                Rect.fromCenter(
+                  center: Offset.zero,
+                  width: 13 * scale,
+                  height: 8 * scale * (0.3 + 0.7 * math.cos(life * 20).abs()),
+                ),
+                Radius.circular(2 * scale),
+              ),
+              ink,
+            );
+          }
+          canvas.restore();
+        }
+      case 'Comfort':
+        for (var i = 0; i < 5; i++) {
+          final life = ((p - 0.3) * 1.9 - i * 0.14).clamp(0.0, 1.0);
+          if (life <= 0 || life >= 1) continue;
+          _heart(
+            canvas,
+            up(12 * math.sin(life * 6 + i * 2), 232 + 74 * life),
+            (7 + 2.0 * (i % 3)) * scale,
+            math.sin(life * math.pi),
+            i,
+          );
+        }
       case 'Note':
         final fly = _ramp(p, 0.1, 0.64);
-        final from = frame.fromMe ? right : left;
-        final to = frame.fromMe ? left : right;
+        final from = frame.fromMe ? left : right;
+        final to = frame.fromMe ? right : left;
         if (p < 0.7) {
           final at = Offset.lerp(from, to, fly)! +
               Offset(0, -140 - 120 * math.sin(fly * math.pi)) * scale;
@@ -569,14 +854,91 @@ class _StagePainter extends CustomPainter {
 
   // The place -------------------------------------------------------------
 
-  void _sky(Canvas canvas, Size size, double feet) {
-    final theirs = partner?.scene ?? me.scene;
+  /// The line between the two of them.
+  Path _seam(Size size) {
     final w = size.width, h = size.height;
-    final seam = Path()
+    return Path()
       ..moveTo(w / 2, 0)
       ..cubicTo(w * 0.54, h * 0.2, w * 0.46, h * 0.42, w / 2, h * 0.62)
       ..cubicTo(w * 0.53, h * 0.76, w * 0.48, h * 0.9, w / 2, h);
-    final mySide = Path.from(seam)
+  }
+
+  /// Night, or morning, pulled down over your side by hand.
+  void _bedtime(Canvas canvas, Size size) {
+    final waking = me.mood == FaceMood.asleep;
+    final t = pull.clamp(0.0, 1.0);
+    final w = size.width;
+    canvas
+      ..save()
+      ..clipPath(
+        partner == null
+            ? (Path()..addRect(Offset.zero & size))
+            : (_seam(size)
+              ..lineTo(0, size.height)
+              ..lineTo(0, 0)
+              ..close()),
+      )
+      ..drawRect(
+        Offset.zero & size,
+        Paint()
+          ..color = (waking ? AppColors.dawn : AppColors.night).withValues(
+            alpha: 0.78 * t,
+          ),
+      );
+    final at = Offset(w * 0.25, -40 + (math.max(top, 74) * 0.62 + 40) * t);
+    // The string it hangs on.
+    canvas.drawLine(
+      Offset(at.dx, 0),
+      at,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.8)
+        ..strokeWidth = 2,
+    );
+    if (waking) {
+      for (var i = 0; i < 10; i++) {
+        final ray = Offset.fromDirection(i * math.pi / 5 + t * 1.4);
+        canvas.drawLine(
+          at + ray * 27,
+          at + ray * (30 + 7 * t),
+          Paint()
+            ..color = AppColors.sun
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = 4.5,
+        );
+      }
+      canvas.drawCircle(at, 21, Paint()..color = AppColors.sun);
+    } else {
+      final random = math.Random(3);
+      for (var i = 0; i < 9; i++) {
+        canvas.drawPath(
+          starPath(
+            Offset(
+              random.nextDouble() * w / 2,
+              random.nextDouble() * size.height * 0.5 * t,
+            ),
+            3.0 + 2 * (i % 3),
+          ),
+          Paint()..color = const Color(0xFFFFE9A8).withValues(alpha: t * 0.9),
+        );
+      }
+      canvas.drawPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addOval(Rect.fromCircle(center: at, radius: 22)),
+          Path()..addOval(
+            Rect.fromCircle(center: at.translate(11, -7), radius: 19),
+          ),
+        ),
+        Paint()..color = const Color(0xFFFFE9A8),
+      );
+    }
+    canvas.restore();
+  }
+
+  void _sky(Canvas canvas, Size size, double feet) {
+    final w = size.width, h = size.height;
+    final seam = _seam(size);
+    final theirSide = Path.from(seam)
       ..lineTo(w, h)
       ..lineTo(w, 0)
       ..close();
@@ -613,19 +975,27 @@ class _StagePainter extends CustomPainter {
       }
     }
 
-    half(theirs, Rect.fromLTWH(0, 0, w, h), 1);
-    if (theirs == me.scene) return;
+    half(me.scene, Rect.fromLTWH(0, 0, w, h), 1);
+    final theirs = partner?.scene;
+    if (theirs == null) return;
+    // Split even under the same sky: each still has a side of their own.
     canvas.save();
-    canvas.clipPath(mySide);
-    half(me.scene, Rect.fromLTWH(w / 2 - 14, 0, w / 2 + 14, h), 2);
+    canvas.clipPath(theirSide);
+    half(theirs, Rect.fromLTWH(w / 2 - 14, 0, w / 2 + 14, h), 2);
     canvas.restore();
-    canvas.drawPath(
-      seam,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4,
-    );
+    // A soft edge keeps the white line clear on a pale sky.
+    for (final (color, wide) in [
+      (AppColors.ink.withValues(alpha: 0.16), 9.0),
+      (Colors.white, 4.0),
+    ]) {
+      canvas.drawPath(
+        seam,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = wide,
+      );
+    }
   }
 
   void _weather(Canvas canvas, PartnerScene scene, Rect area, int seed) {
@@ -633,11 +1003,19 @@ class _StagePainter extends CustomPainter {
     final wide = area.width > area.height * 0.9;
     final edge = seed == 1 ? area.left + (wide ? 40.0 : 28.0) : area.right - 34;
     final deep = top + area.height * 0.1;
+    // The one you pull down takes its place.
+    final shown = seed == 1 ? (1 - pull * 3).clamp(0.0, 1.0) : 1.0;
     if (scene == PartnerScene.night || scene == PartnerScene.evening) {
+      final moon = Offset(edge, deep);
       final random = math.Random(seed * 7);
       for (var i = 0; i < 16; i++) {
         final at = Offset(area.left + random.nextDouble() * area.width,
             random.nextDouble() * area.height * 0.62);
+        if ((at - moon).distance < 30) continue;
+        // Names, times and notes are written here.
+        final fromName = math.min((at.dx - area.right * 0.25).abs(),
+            (at.dx - area.right * 0.75).abs());
+        if (at.dy < top && fromName < 120) continue;
         final glow = 0.45 + 0.45 * math.sin(t * 1.4 + i * 2);
         canvas.drawPath(
             starPath(at, 3 + 3.0 * (i % 3)),
@@ -645,7 +1023,6 @@ class _StagePainter extends CustomPainter {
               ..color = const Color(0xFFFFE9A8)
                   .withValues(alpha: glow.clamp(0.25, 0.9)));
       }
-      final moon = Offset(edge, deep);
       canvas.drawPath(
         Path.combine(
           PathOperation.difference,
@@ -654,12 +1031,14 @@ class _StagePainter extends CustomPainter {
             ..addOval(
                 Rect.fromCircle(center: moon.translate(8, -5), radius: 13)),
         ),
-        Paint()..color = const Color(0xFFFFE9A8),
+        Paint()..color = const Color(0xFFFFE9A8).withValues(alpha: shown),
       );
       return;
     }
     canvas.drawCircle(
-        Offset(edge, deep), 15, Paint()..color = const Color(0xFFFFD866));
+        Offset(edge, deep),
+        15,
+        Paint()..color = const Color(0xFFFFD866).withValues(alpha: shown));
     final cloud = Paint()..color = Colors.white.withValues(alpha: 0.85);
     for (final (x, y, k) in const [(0.3, 0.02, 1.0), (0.78, 0.17, 0.8)]) {
       final at = Offset(
@@ -710,6 +1089,9 @@ class _StagePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StagePainter old) =>
+      old.aside != aside ||
+      old.pull != pull ||
+      old.pet != pet ||
       old.partner?.figure != partner?.figure ||
       old.partner?.clothes != partner?.clothes ||
       old.partner?.mood != partner?.mood ||

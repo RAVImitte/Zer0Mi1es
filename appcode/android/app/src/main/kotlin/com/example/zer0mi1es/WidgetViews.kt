@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
@@ -127,8 +128,8 @@ class WidgetViews(private val context: Context, private val data: SharedPreferen
         // The short one has no room for it. Its button already says Sent.
         val sent = if (tall) listOf("Kiss", "Hug").firstOrNull { sendState(it) == "sent" } else null
         val visit = if (tall && sent == null) visitText() else null
-        fill(R.id.left, partner(showMood = tall, room = visit != null))
-        fill(R.id.right, me(showMood = tall, room = visit != null))
+        fill(R.id.left, me(showMood = tall, room = visit != null))
+        fill(R.id.right, partner(showMood = tall, room = visit != null))
         setViewVisibility(R.id.visit, if (visit == null) View.GONE else View.VISIBLE)
         if (visit != null) {
             setTextViewText(R.id.visit, visit)
@@ -266,8 +267,18 @@ class WidgetViews(private val context: Context, private val data: SharedPreferen
             setInt(
                 R.id.action,
                 "setBackgroundResource",
-                if (status == yourTurn || status == "Open it") R.drawable.widget_card_turn else R.drawable.widget_card,
+                when (status) {
+                    yourTurn -> R.drawable.widget_card_turn
+                    "Unlock it" -> R.drawable.widget_card_locked
+                    "Waiting" -> R.drawable.widget_card_waiting
+                    "Open it" -> R.drawable.widget_card_ready
+                    "Done" -> R.drawable.widget_card_sent
+                    else -> R.drawable.widget_card
+                },
             )
+            val ink = if (status == "Unlock it") Color.WHITE else context.getColor(R.color.widget_ink)
+            setTextColor(R.id.action_label, ink)
+            setTextColor(R.id.action_status, ink)
             setContentDescription(R.id.action, "${context.getString(name)}, $status")
             setOnClickPendingIntent(R.id.action, open(what))
         }

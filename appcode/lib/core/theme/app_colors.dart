@@ -19,6 +19,7 @@ abstract final class AppColors {
   static const Color red = Color(0xFFD62B5B);
   static const Color blush = Color(0xFFFF8FB0);
   static const Color sun = Color(0xFFFFCB45);
+  static const Color peach = Color(0xFFFF9F6B);
   static const Color sky = Color(0xFF5B9BEA);
   static const Color leaf = Color(0xFF1F7D55);
   static const Color mint = Color(0xFFBDE9CB);

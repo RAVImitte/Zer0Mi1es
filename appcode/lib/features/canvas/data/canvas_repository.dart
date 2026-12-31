@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,6 +10,14 @@ class CanvasMural {
 
   final List<Map<String, dynamic>> strokes;
   final DateTime updatedAt;
+}
+
+/// A drawing the two of them finished and kept.
+class KeptPage {
+  const KeptPage({required this.url, required this.keptAt});
+
+  final String url;
+  final DateTime keptAt;
 }
 
 final canvasRepositoryProvider = Provider<CanvasRepository>((ref) {
@@ -46,6 +56,51 @@ class CanvasRepository {
       'updated_at': DateTime.now().toUtc().toIso8601String(),
       'updated_by': uid,
     });
+  }
+
+  static const _pages = 'canvas';
+
+  /// Keeps a finished page as a picture in the couple's private folder.
+  Future<void> keepPage(String coupleId, Uint8List png) async {
+    final name = 'page_${DateTime.now().toUtc().millisecondsSinceEpoch}.png';
+    await _client.storage.from(_pages).uploadBinary(
+          '$coupleId/$name',
+          png,
+          fileOptions: const FileOptions(contentType: 'image/png'),
+        );
+  }
+
+  /// Every kept page, newest first, with links that last an hour.
+  Future<List<KeptPage>> pages(String coupleId) async {
+    final files = await _client.storage.from(_pages).list(
+          path: coupleId,
+          searchOptions: const SearchOptions(
+            limit: 200,
+            sortBy: SortBy(column: 'name', order: 'desc'),
+          ),
+        );
+    final found = <(String, DateTime)>[];
+    for (final file in files) {
+      final at = RegExp(r'^page_(\d+)\.png$').firstMatch(file.name);
+      if (at == null) continue;
+      found.add((
+        '$coupleId/${file.name}',
+        DateTime.fromMillisecondsSinceEpoch(int.parse(at.group(1)!)),
+      ));
+    }
+    if (found.isEmpty) return const [];
+    final links = await _client.storage
+        .from(_pages)
+        .createSignedUrlsResult([for (final (path, _) in found) path], 3600);
+    final byPath = {
+      for (final link in links.whereType<SignedUrlSuccess>())
+        link.path: link.signedUrl,
+    };
+    return [
+      for (final (path, at) in found)
+        if (byPath[path] case final String url when url.isNotEmpty)
+          KeptPage(url: url, keptAt: at),
+    ];
   }
 
   RealtimeChannel subscribe(

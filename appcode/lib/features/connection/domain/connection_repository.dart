@@ -18,6 +18,9 @@ abstract class ConnectionRepository {
 
   Future<List<LatestLoveNote>> fetchLatestNotes(String coupleId);
 
+  /// Every written note from both people, newest first.
+  Future<List<KeptNote>> fetchNoteHistory(String coupleId);
+
   /// Partner's drops after [since], oldest first.
   Future<List<AwayDrop>> fetchDropsSince(String coupleId, DateTime since);
 }

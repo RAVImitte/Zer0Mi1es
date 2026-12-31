@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +12,8 @@ import '../../../daily_question/data/supabase_question_repository.dart';
 import '../../../daily_question/domain/daily_question_state.dart';
 import '../../../daily_question/domain/question_repository.dart';
 import '../../../daily_question/presentation/providers/question_providers.dart';
+import '../../../figure/domain/looks.dart';
+import '../providers/today_signal.dart';
 
 Future<void> readAnswer(
   BuildContext context, {
@@ -43,11 +47,12 @@ Future<void> readAnswer(
 Future<void> showAnswerSheet(
   BuildContext context,
   DailyQuestionState state,
-  String partner,
-) => showCardSheet<void>(
+  String partner, {
+  Pronouns they = Pronouns.they,
+}) => showCardSheet<void>(
   context: context,
   title: state.questionText ?? 'Today’s question',
-  body: 'Hidden from $partner until they answer too.',
+  body: 'Hidden from $partner until ${they.subject} answer${they.verb} too.',
   pinned: true,
   builder: (context) => _AnswerForm(state: state, partner: partner),
 );
@@ -90,6 +95,7 @@ class _AnswerFormState extends ConsumerState<_AnswerForm> {
       await (_editing
           ? repo.editAnswer(id, answer, guess)
           : repo.submitAnswer(id, answer, guess));
+      unawaited(tellPartner(ref));
       ref.invalidate(dailyQuestionStateProvider);
       if (mounted) Navigator.pop(context);
     } catch (e) {

@@ -10,8 +10,12 @@ abstract final class CacheKeys {
   static const partnerName = 'partner_name';
   static const myRole = 'my_role_cache';
   static const dismissedVoiceIds = 'dismissed_voice_ids';
+  static const boxedVoices = 'boxed_voice_ids';
   static const turnedCards = 'turned_cards';
-  static const howSeen = 'home_guide_v3';
+  static const stickersSeen = 'stickers_seen';
+  static const celebrated = 'celebrated_matches';
+  static const home = 'home_memory';
+  static const howSeen = 'home_guide_v4';
   static String loveNotes(String coupleId) => 'love_notes_$coupleId';
   static String dropsSeen(String coupleId) => 'drops_seen_$coupleId';
   static String nudge(String coupleId) => 'nudge_$coupleId';
@@ -24,7 +28,11 @@ abstract final class CacheKeys {
         partnerName,
         myRole,
         dismissedVoiceIds,
+        boxedVoices,
         turnedCards,
+        stickersSeen,
+        celebrated,
+        home,
       }.contains(key) ||
       key.startsWith('love_notes_') ||
       key.startsWith('drops_seen_') ||

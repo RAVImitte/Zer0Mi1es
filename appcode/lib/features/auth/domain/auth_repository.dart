@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../figure/domain/figure.dart';
 
 abstract class AuthRepository {
   Stream<AuthState> get authState;
@@ -15,7 +16,7 @@ abstract class AuthRepository {
 
   Future<void> signOut();
 
-  Future<void> setupProfile(String displayName);
+  Future<void> setupProfile(String displayName, Figure figure);
 
   Future<void> updateDisplayName(String displayName);
 

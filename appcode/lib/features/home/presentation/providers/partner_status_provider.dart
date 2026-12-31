@@ -56,6 +56,10 @@ class PartnerStatus {
     this.talk,
     this.iAmAsleep = false,
     this.partnerAsleep = false,
+    this.moodAt,
+    this.myMoodAt,
+    this.sleptAt,
+    this.partnerSleptAt,
   });
 
   /// Partner's latest mood label (Happy, Tired, …).
@@ -64,6 +68,29 @@ class PartnerStatus {
   final TalkSignal? talk;
   final bool iAmAsleep;
   final bool partnerAsleep;
+
+  /// When each of these started, so it can still run out later.
+  final DateTime? moodAt;
+  final DateTime? myMoodAt;
+  final DateTime? sleptAt;
+  final DateTime? partnerSleptAt;
+
+  /// Without the moods and the sleep that are over by [now].
+  PartnerStatus at(DateTime now) {
+    String? mood_(String? mood, DateTime? at) =>
+        moodNow({'mood': mood, 'updated_at': at?.toIso8601String()}, now);
+    return PartnerStatus(
+      mood: mood_(mood, moodAt),
+      myMood: mood_(myMood, myMoodAt),
+      iAmAsleep: iAmAsleep && stillAsleep('goodNight', sleptAt, now),
+      partnerAsleep:
+          partnerAsleep && stillAsleep('goodNight', partnerSleptAt, now),
+      moodAt: moodAt,
+      myMoodAt: myMoodAt,
+      sleptAt: sleptAt,
+      partnerSleptAt: partnerSleptAt,
+    );
+  }
 }
 
 class DismissedTalkIds extends Notifier<Set<String>> {
@@ -86,6 +113,18 @@ bool stillAsleep(String? signal, DateTime? at, DateTime now) =>
     signal == 'goodNight' &&
     at != null &&
     now.toUtc().difference(at.toUtc()) < kSleepLasts;
+
+/// A mood is about today. After this it fades, so nobody stays angry for weeks
+/// because they forgot to change it.
+const kMoodLasts = Duration(hours: 12);
+
+/// The mood saved in [row], or null once it has faded.
+String? moodNow(Map<String, dynamic> row, DateTime now) {
+  final at = DateTime.tryParse('${row['updated_at'] ?? ''}');
+  return at != null && now.toUtc().difference(at.toUtc()) >= kMoodLasts
+      ? null
+      : row['mood'] as String?;
+}
 
 final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
   final client = ref.watch(supabaseClientProvider);
@@ -119,7 +158,7 @@ final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
     try {
       final moodRows = await client
           .from('moods')
-          .select('user_id, mood')
+          .select('user_id, mood, updated_at')
           .eq('couple_id', coupleId);
 
       final couple = await client
@@ -134,11 +173,19 @@ final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
 
       String? myMood;
       String? partnerMood;
+      DateTime? myMoodAt, partnerMoodAt;
       for (final row in (moodRows as List).cast<Map<String, dynamic>>()) {
         final owner = row['user_id']?.toString();
-        final label = row['mood'] as String?;
-        if (owner == me) myMood = label;
-        if (partnerId != null && owner == partnerId) partnerMood = label;
+        final label = moodNow(row, DateTime.now());
+        final at = DateTime.tryParse('${row['updated_at'] ?? ''}');
+        if (owner == me) {
+          myMood = label;
+          myMoodAt = at;
+        }
+        if (partnerId != null && owner == partnerId) {
+          partnerMood = label;
+          partnerMoodAt = at;
+        }
       }
 
       final rows = await client
@@ -203,6 +250,7 @@ final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
 
       var iAmAsleep = false;
       var partnerAsleep = false;
+      DateTime? sleptAt, partnerSleptAt;
       var seenMeSleep = false;
       var seenPartnerSleep = false;
       void readSleep(List<Map<String, dynamic>> rows) {
@@ -210,16 +258,16 @@ final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
           final type = row['signal_type'] as String?;
           if (type != 'goodNight' && type != 'goodMorning') continue;
           final sender = row['user_id']?.toString();
-          final asleep = stillAsleep(
-              type,
-              DateTime.tryParse(row['created_at'] as String? ?? ''),
-              DateTime.now());
+          final at = DateTime.tryParse(row['created_at'] as String? ?? '');
+          final asleep = stillAsleep(type, at, DateTime.now());
           if (!seenMeSleep && sender == me) {
             iAmAsleep = asleep;
+            sleptAt = at;
             seenMeSleep = true;
           }
           if (!seenPartnerSleep && partnerId != null && sender == partnerId) {
             partnerAsleep = asleep;
+            partnerSleptAt = at;
             seenPartnerSleep = true;
           }
           if (seenMeSleep && seenPartnerSleep) return;
@@ -245,6 +293,10 @@ final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
           talk: talk,
           iAmAsleep: iAmAsleep,
           partnerAsleep: partnerAsleep,
+          moodAt: partnerMoodAt,
+          myMoodAt: myMoodAt,
+          sleptAt: sleptAt,
+          partnerSleptAt: partnerSleptAt,
         ));
       }
     } catch (e, st) {

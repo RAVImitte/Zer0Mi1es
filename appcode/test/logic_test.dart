@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zer0mi1es/core/constants/app_constants.dart';
@@ -8,10 +10,15 @@ import 'package:zer0mi1es/features/connection/domain/love_drop_message.dart';
 import 'package:zer0mi1es/features/couple/presentation/couple_screen.dart';
 import 'package:zer0mi1es/features/deck/data/deck_repository.dart';
 import 'package:zer0mi1es/features/figure/domain/figure.dart';
+import 'package:zer0mi1es/features/figure/domain/looks.dart';
 import 'package:zer0mi1es/features/home/presentation/home_copy.dart';
 import 'package:zer0mi1es/features/home/presentation/providers/partner_status_provider.dart';
+import 'package:zer0mi1es/features/home/presentation/widgets/stage_art.dart';
 import 'package:zer0mi1es/features/today/presentation/providers/ritual_providers.dart';
 import 'package:zer0mi1es/features/visit/data/visit_repository.dart';
+import 'package:zer0mi1es/features/visit/presentation/countdown_card.dart';
+import 'package:zer0mi1es/features/deck/domain/highlight.dart';
+import 'package:zer0mi1es/features/deck/domain/kept_day.dart';
 
 void main() {
   test('both phones agree on the day, wherever they are', () {
@@ -62,9 +69,103 @@ void main() {
     expect(normal.first.id, 'Kiss');
     expect(hard.first.id, 'Hug');
     expect(hard.map((o) => o.id).toSet(), normal.map((o) => o.id).toSet());
-    expect(hard.every((o) => o.now), isTrue);
+    // A promise needs words, so it opens first.
+    expect([for (final o in hard) if (!o.now) o.id], ['promise']);
     expect(messageOptions().any((o) => o.now), isFalse,
         reason: 'words are never sent by a slip of the finger');
+  });
+
+  test('gender is kept with the figure, and older figures have none', () {
+    for (final gender in Gender.values) {
+      for (final look in looksFor(gender)) {
+        expect(look.gender, gender);
+        expect(Figure.fromJson(look.toJson()), look);
+      }
+    }
+    expect(const Figure().toJson().containsKey('gender'), isFalse);
+    expect(Figure.fromJson({'hair': 'bob'})!.gender, isNull);
+    expect(Figure.fromJson({'gender': 'nonsense'})!.gender, isNull);
+  });
+
+  test('older accounts: bunny is a woman and bear a man until they choose', () {
+    expect(figureOf(null, 'bunny'),
+        looksFor(Gender.woman).first.copyWith(skin: 3));
+    expect(figureOf(null, 'bear'), looksFor(Gender.man).first);
+    expect(figureOf(null, null), const Figure());
+    // What they drew stays exactly as it was.
+    const mine = Figure(hair: HairStyle.bun, headwear: Headwear.bow);
+    expect(figureOf(mine, 'bunny'), mine.copyWith(gender: Gender.woman));
+    // Their own answer wins, and nobody unpaired is guessed at.
+    for (final gender in Gender.values) {
+      for (final role in ['bear', 'bunny', null]) {
+        final chosen = mine.copyWith(gender: gender);
+        expect(figureOf(chosen, role), chosen);
+      }
+    }
+    expect(figureOf(mine, null).gender, isNull);
+  });
+
+  test('choosing a gender never undoes what someone drew themselves', () {
+    final fresh = withGender(const Figure(skin: 4), Gender.woman);
+    expect(fresh, looksFor(Gender.woman).first.copyWith(skin: 4));
+    // Still only ready-made, so it changes again.
+    expect(withGender(fresh, Gender.man).hair, HairStyle.short);
+    const mine = Figure(hair: HairStyle.locs, hairColor: 6, beard: true);
+    expect(withGender(mine, Gender.woman),
+        mine.copyWith(gender: Gender.woman));
+  });
+
+  test('women and men get their own choices, and Just me gets all', () {
+    Set<TopKind> tops(Gender? g, [Set<TopKind> worn = const {}]) =>
+        offered(topNames, g, first: topsFirst(g), worn: worn).keys.toSet();
+    Set<BottomKind> bottoms(Gender? g) => offered(bottomNames, g,
+        first: bottomsFirst(g), worn: const <BottomKind>{}).keys.toSet();
+    for (final gender in [null, Gender.unsaid]) {
+      expect(tops(gender), TopKind.values.toSet());
+      expect(bottoms(gender), BottomKind.values.toSet());
+    }
+    expect(tops(Gender.man), containsAll([TopKind.polo, TopKind.blazer]));
+    expect(tops(Gender.man).intersection(
+        {TopKind.dress, TopKind.blouse, TopKind.cropTop}), isEmpty);
+    expect(tops(Gender.woman), containsAll([TopKind.dress, TopKind.blouse]));
+    expect(tops(Gender.woman).intersection(
+        {TopKind.polo, TopKind.jersey, TopKind.blazer}), isEmpty);
+    expect(bottoms(Gender.man), contains(BottomKind.cargos));
+    expect(bottoms(Gender.man), isNot(contains(BottomKind.skirt)));
+    expect(bottoms(Gender.woman), isNot(contains(BottomKind.cargos)));
+    // Between them, nothing is lost.
+    expect(tops(Gender.man).union(tops(Gender.woman)),
+        TopKind.values.toSet());
+    expect(bottoms(Gender.man).union(bottoms(Gender.woman)),
+        BottomKind.values.toSet());
+    // Already wearing one: it stays, so it can be seen and changed.
+    expect(tops(Gender.man, {TopKind.dress}), contains(TopKind.dress));
+    // The database takes letters only, at most 20.
+    for (final name in [
+      ...TopKind.values.map((k) => k.name),
+      ...BottomKind.values.map((k) => k.name),
+    ]) {
+      expect(name, matches(RegExp(r'^[A-Za-z]{1,20}$')));
+    }
+    // The biggest figure still fits the database's limit.
+    final all = Figure(
+        extras: Extra.values.toSet(),
+        gender: Gender.unsaid,
+        headwear: Headwear.headphones,
+        hair: HairStyle.pigtails);
+    expect(jsonEncode(all.toJson()).length, lessThan(900));
+    expect(Figure.fromJson(all.toJson()), all);
+  });
+
+  test('people are written about the way they chose', () {
+    String line(Gender? gender) {
+      final they = Pronouns.of(gender);
+      return 'See how ${they.are} once ${they.subject} answer${they.verb}';
+    }
+    expect(line(Gender.woman), 'See how she is once she answers');
+    expect(line(Gender.man), 'See how he is once he answers');
+    expect(line(Gender.unsaid), 'See how they are once they answer');
+    expect(line(null), line(Gender.unsaid));
   });
 
   test('a figure survives saving, and damaged data falls back', () {
@@ -123,19 +224,25 @@ void main() {
 
   test('a tile only asks for you when something is yours to do', () {
     expect(pairStatus(PairState.none, opened: false), 'Your turn');
-    expect(pairStatus(PairState.theirs, opened: false), 'Your turn');
+    expect(pairStatus(PairState.theirs, opened: false), 'Unlock it');
     expect(pairStatus(PairState.mine, opened: false), 'Waiting');
     expect(pairStatus(PairState.both, opened: false), 'Open it');
     expect(pairStatus(PairState.both, opened: true), 'Done');
     expect(pairStatus(null, opened: false), 'Today');
-    expect(['Your turn', 'Open it'].every(asksForYou), isTrue);
-    expect(['Waiting', 'Done', 'Picked', 'Today'].any(asksForYou), isFalse);
     const day = TodayStatus(
         question: PairState.both,
         photo: PairState.mine,
         outfit: PairState.theirs);
     expect(outfitStatus(day), 'Your turn', reason: 'only theirs is picked');
     expect(outfitStatus(null), 'Today');
+    // One look per stage, so colour alone never has two meanings.
+    expect({for (final stage in CardStage.values) stage.fill}.length,
+        CardStage.values.length);
+    for (final stage in CardStage.values) {
+      final a = stage.fill.computeLuminance(), b = stage.ink.computeLuminance();
+      final ratio = (a > b ? a + 0.05 : b + 0.05) / (a > b ? b + 0.05 : a + 0.05);
+      expect(ratio, greaterThanOrEqualTo(4.5), reason: '$stage is readable');
+    }
   });
 
   test('clothes are named the way people say them', () {
@@ -167,6 +274,72 @@ void main() {
     expect(at(11), isFalse);
     expect(at(1, 'goodMorning'), isFalse);
     expect(stillAsleep('goodNight', null, night), isFalse);
+  });
+
+  test('the memory shown large is the one that means most', () {
+    KeptDay day(int y, int m, int d, {bool photos = false}) => KeptDay(
+          date: DateTime(y, m, d),
+          question: 'q',
+          myAnswer: 'a',
+          partnerAnswer: 'b',
+          myPhoto: photos ? 'x' : null,
+          partnerPhoto: photos ? 'y' : null,
+        );
+    final now = DateTime(2026, 10, 14, 9);
+    String? why(List<KeptDay> days) => highlightOf(days, now)?.why;
+    final today = day(2026, 10, 14), recent = day(2026, 10, 12);
+    final photo = day(2026, 10, 2, photos: true);
+    expect(why([]), isNull);
+    expect(why([today, recent]), 'Your latest day');
+    expect(why([today, recent, photo]), 'Your latest photos');
+    expect(why([photo, day(2026, 9, 14)]), 'One month ago today');
+    expect(why([photo, day(2026, 9, 14), day(2026, 7, 14)]),
+        '3 months ago today');
+    expect(why([day(2025, 10, 14), day(2025, 9, 14), photo]),
+        'One year ago today');
+    expect(why([day(2025, 10, 14), day(2024, 10, 14)]), '2 years ago today');
+  });
+
+  test('the dots between them are even, and shrink with the days', () {
+    var before = 99;
+    for (final left in [null, 45, 30, 21, 14, 7, 4]) {
+      final apart = apartFor(left);
+      final dots = dotsFor(apart);
+      expect(dots, isNotEmpty, reason: '$left days');
+      expect(dots.length, lessThanOrEqualTo(before));
+      before = dots.length;
+      if (dots.length < 2) continue;
+      expect(apart / 2 - dots.last, closeTo(66, 0.01),
+          reason: 'as far from their shoes on every day');
+      final step = dots[1] - dots[0];
+      expect(step, inInclusiveRange(14, 34));
+      for (var i = 1; i < dots.length; i++) {
+        expect(dots[i] - dots[i - 1], closeTo(step, 0.01));
+      }
+    }
+    expect(dotsFor(apartFor(21)).length, greaterThan(1));
+  });
+
+  test('they stand closer every day, and never drift apart', () {
+    expect(closeness(1), 1);
+    expect(closeness(400), 0);
+    for (var left = 2; left <= 60; left++) {
+      expect(closeness(left), lessThanOrEqualTo(closeness(left - 1)));
+    }
+  });
+
+  test('a mood fades after half a day, whatever it was', () {
+    final now = DateTime.utc(2026, 10, 14, 20);
+    Map<String, dynamic> row(Duration ago) => {
+          'mood': 'Angry',
+          'updated_at': now.subtract(ago).toIso8601String(),
+        };
+    expect(moodNow(row(const Duration(hours: 11, minutes: 59)), now), 'Angry');
+    expect(moodNow(row(const Duration(hours: 12)), now), isNull);
+    expect(moodNow(row(const Duration(days: 115)), now), isNull);
+    // A phone whose clock runs ahead is not wiped.
+    expect(moodNow(row(const Duration(minutes: -5)), now), 'Angry');
+    expect(moodNow({'mood': 'Happy'}, now), 'Happy');
   });
 
   test('the visit counts whole days, across clock changes', () {

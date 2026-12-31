@@ -44,3 +44,6 @@ String dayText(DateTime day, {DateTime? now}) {
   final base = '${day.day} ${_months[day.month - 1]}';
   return day.year == (now ?? DateTime.now()).year ? base : '$base ${day.year}';
 }
+
+/// "Oct 2026".
+String monthText(DateTime day) => '${_months[day.month - 1]} ${day.year}';

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/notifications/push_dispatcher.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../../../core/utils/iso_date.dart';
+import '../../today/presentation/providers/today_signal.dart';
 import '../domain/daily_question_state.dart';
 import '../domain/question_repository.dart';
 
@@ -99,22 +100,37 @@ class SupabaseQuestionRepository implements QuestionRepository {
   }
 
   @override
-  Stream<DailyQuestionState> watchDailyQuestion(String coupleId) {
+  Stream<DailyQuestionState> watchDailyQuestion(
+    String coupleId, {
+    Stream<LookAgain>? again,
+  }) {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return Stream.value(DailyQuestionState.loading());
 
     final controller = StreamController<DailyQuestionState>();
 
+    DailyQuestionState? shown;
+    var asked = 0;
+
     Future<void> fetchState() async {
+      final turn = ++asked;
       try {
         final state = await todaysQuestion(coupleId);
-        if (!controller.isClosed) controller.add(state);
+        // A slow, older reply must not undo a newer one.
+        if (controller.isClosed || turn != asked) return;
+        controller.add(shown = state);
       } catch (e, st) {
-        if (!controller.isClosed) controller.addError(e, st);
+        // With something on screen, the next look will do.
+        if (controller.isClosed || turn != asked || shown != null) return;
+        controller.addError(e, st);
       }
     }
 
     fetchState();
+    final looking = again?.listen((look) {
+      if (look.routine && (shown?.partnerHasAnswered ?? false)) return;
+      fetchState();
+    });
 
     final channel = _client.channel('public:daily_questions:$coupleId');
     channel
@@ -138,6 +154,7 @@ class SupabaseQuestionRepository implements QuestionRepository {
         .subscribe();
 
     controller.onCancel = () {
+      looking?.cancel();
       _client.removeChannel(channel);
       controller.close();
     };

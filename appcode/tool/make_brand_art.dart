@@ -9,13 +9,17 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zer0mi1es/core/theme/app_colors.dart';
+import 'package:zer0mi1es/core/utils/partner_scene.dart';
 import 'package:zer0mi1es/core/widgets/logo.dart';
 import 'package:zer0mi1es/features/figure/domain/figure.dart';
 import 'package:zer0mi1es/features/figure/presentation/figure_painter.dart';
+import 'package:zer0mi1es/features/home/presentation/widgets/card_drawing.dart';
+import 'package:zer0mi1es/features/home/presentation/widgets/couple_stage.dart';
 import 'package:zer0mi1es/features/home/presentation/widgets/gesture_art.dart';
-import 'package:zer0mi1es/features/home/presentation/widgets/home_cards.dart';
 
 const _res = 'android/app/src/main/res';
 const _debug = 'android/app/src/debug/res/drawable-nodpi';
@@ -85,7 +89,174 @@ void _icon(Canvas canvas, double size) {
   Logo.heart(canvas);
 }
 
+// Made-up people for the widget's pictures.
+const _them = Figure(
+  skin: 3,
+  hair: HairStyle.curly,
+  hairColor: 1,
+  held: HeldThing.boba,
+  glasses: true,
+  headwear: Headwear.bow,
+);
+const _me = Figure(skin: 1, held: HeldThing.controller);
+const _theirs = Clothes(
+  Color(0xFFEFA3B8),
+  Color(0xFF3C5680),
+  topKind: TopKind.dress,
+);
+const _mine = Clothes(
+  AppColors.sun,
+  Color(0xFF3C5680),
+  topKind: TopKind.hoodie,
+);
+
+/// What Android shows in its list of widgets. You left, your partner right.
+class _Preview extends StatelessWidget {
+  const _Preview();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget words(String words, double size, Color ink) => Text(
+      words,
+      style: TextStyle(
+        fontFamily: 'Roboto',
+        fontWeight: FontWeight.w700,
+        fontSize: size,
+        height: 1.15,
+        color: ink,
+      ),
+    );
+    Widget pill(String text) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.stock,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: words(text, 12, AppColors.ink),
+    );
+    Widget half(String name, String time, String mood, Color ink) => Expanded(
+      child: Column(
+        children: [
+          const SizedBox(height: 7),
+          words(name, 16, ink),
+          words(time, 12, ink),
+          const SizedBox(height: 3),
+          pill(mood),
+        ],
+      ),
+    );
+    Widget card(String name) => Expanded(
+      child: Container(
+        width: 76,
+        padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+        decoration: BoxDecoration(
+          color: AppColors.stock,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.ink, width: 2),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: GestureArt(
+                type: name,
+                me: _me,
+                myClothes: _mine,
+                partner: _them,
+                partnerClothes: _theirs,
+              ),
+            ),
+            words(name, 12, AppColors.ink),
+          ],
+        ),
+      ),
+    );
+    return Container(
+      width: 328,
+      height: 168,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: AppColors.table,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const CoupleStage(
+                    me: StagePerson(
+                      figure: _me,
+                      clothes: _mine,
+                      mood: FaceMood.happy,
+                      scene: PartnerScene.afternoon,
+                    ),
+                    partner: StagePerson(
+                      figure: _them,
+                      clothes: _theirs,
+                      mood: FaceMood.happy,
+                      scene: PartnerScene.night,
+                    ),
+                    top: 64,
+                    bottom: 12,
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      half('You', '1:09 pm', 'Happy', AppColors.ink),
+                      half('Mira', '2:39 am', 'Happy', Colors.white),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            children: [card('Kiss'), const SizedBox(height: 8), card('Hug')],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 void main() {
+  testWidgets('widget preview', (tester) async {
+    await tester.runAsync(() async {
+      final root = Platform.environment['FLUTTER_ROOT'];
+      final bold = File(
+        '$root/bin/cache/artifacts/material_fonts/Roboto-Bold.ttf',
+      ).readAsBytesSync();
+      await (FontLoader('Roboto')
+            ..addFont(Future.value(ByteData.sublistView(bold))))
+          .load();
+    });
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(key: key, child: const _Preview()),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      final page =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await page.toImage(pixelRatio: 2);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File(
+        '$_res/drawable-nodpi/widget_preview.png',
+      ).writeAsBytes(png!.buffer.asUint8List());
+    });
+  });
+
   testWidgets('brand art', (tester) async {
     await tester.runAsync(() async {
       await draw(
@@ -156,29 +327,11 @@ void main() {
         art,
         (c) => painter.paint(c, art),
       );
-      const them = Figure(
-        skin: 3,
-        hair: HairStyle.curly,
-        hairColor: 1,
-        held: HeldThing.boba,
-        glasses: true,
-        headwear: Headwear.bow,
-      );
-      const me = Figure(skin: 1, held: HeldThing.controller);
-      const theirs = Clothes(
-        Color(0xFFEFA3B8),
-        Color(0xFF3C5680),
-        topKind: TopKind.dress,
-      );
-      const mine = Clothes(
-        AppColors.sun,
-        Color(0xFF3C5680),
-        topKind: TopKind.hoodie,
-      );
+      const them = _them, me = _me, theirs = _theirs, mine = _mine;
       await card('kiss', GesturePainter('Kiss', me, mine, them, theirs));
       await card('hug', GesturePainter('Hug', me, mine, them, theirs));
-      await card('question', const AskingArt());
-      await card('photo', const SnapArt());
+      await card('question', const _Asking());
+      await card('photo', const _Snap());
       await draw(
         '$_res/drawable-nodpi/widget_logo.png',
         const Size.square(340),
@@ -204,9 +357,9 @@ void main() {
         }
         FigurePainter(figure: who, clothes: on, mood: mood).paint(c, body);
       });
-      await person('partner_happy', them, theirs, FaceMood.happy, flip: true);
-      await person('partner_asleep', them, theirs, FaceMood.asleep, flip: true);
-      await person('me', me, mine, FaceMood.excited);
+      await person('partner_happy', them, theirs, FaceMood.happy);
+      await person('partner_asleep', them, theirs, FaceMood.asleep);
+      await person('me', me, mine, FaceMood.excited, flip: true);
       await draw(
         '$_debug/sample_hug.png',
         art,
@@ -214,4 +367,77 @@ void main() {
       );
     });
   });
+}
+
+/// The widget shows one picture per card, whatever the stage.
+class _Asking extends CardDrawing {
+  const _Asking();
+
+  @override
+  void draw(Canvas canvas) {
+    final bubble = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(12, 5, 60, 46),
+          const Radius.circular(19),
+        ),
+      );
+    final tail = Path()
+      ..moveTo(25, 46)
+      ..lineTo(21, 62)
+      ..lineTo(42, 49)
+      ..close();
+    drawShape(
+      canvas,
+      Path.combine(PathOperation.union, bubble, tail),
+      AppColors.morning,
+    );
+    canvas
+      ..drawPath(
+        Path()
+          ..moveTo(34, 22)
+          ..cubicTo(34, 10, 52, 11, 50, 22)
+          ..cubicTo(49, 28, 42, 27, 42, 34),
+        cardInk..strokeWidth = 5,
+      )
+      ..drawCircle(const Offset(42, 42.5), 3, Paint()..color = AppColors.ink);
+  }
+}
+
+class _Snap extends CardDrawing {
+  const _Snap();
+
+  @override
+  void draw(Canvas canvas) {
+    canvas
+      ..translate(42, 33)
+      ..rotate(0.08)
+      ..translate(-42, -33);
+    drawShape(
+      canvas,
+      Path()..addRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(15, 3, 54, 60),
+          const Radius.circular(6),
+        ),
+      ),
+      Colors.white,
+    );
+    const view = Rect.fromLTWH(21, 9, 42, 38);
+    canvas
+      ..save()
+      ..clipRect(view)
+      ..drawRect(view, Paint()..color = AppColors.afternoon)
+      ..drawCircle(const Offset(52, 19), 6, Paint()..color = AppColors.sun)
+      ..drawOval(
+        const Rect.fromLTWH(10, 32, 44, 34),
+        Paint()..color = AppColors.mint,
+      )
+      ..drawOval(
+        const Rect.fromLTWH(38, 36, 40, 30),
+        Paint()..color = const Color(0xFF9FD8B4),
+      )
+      ..restore()
+      ..drawRect(view, cardInk..strokeWidth = 2.5);
+  }
 }

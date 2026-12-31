@@ -10,6 +10,7 @@ import '../../../core/widgets/deck_button.dart';
 import '../../../core/widgets/play_card.dart';
 import '../../../core/widgets/table_page.dart';
 import '../../couple/data/supabase_couple_repository.dart';
+import '../../people/data/people.dart';
 import '../data/promise_repository.dart';
 
 class PromisesScreen extends ConsumerWidget {
@@ -62,6 +63,7 @@ class PromisesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final partner = firstName(ref.watch(partnerNameProvider).value);
+    final they = ref.watch(partnerPronounsProvider);
     final promises = ref.watch(promisesProvider);
     final all = promises.value;
     if (all == null) {
@@ -85,15 +87,16 @@ class PromisesScreen extends ConsumerWidget {
         onPressed: () => showCardSheet<void>(
           context: context,
           title: 'I promise you',
-          body: '$partner keeps this until they use it.',
+          body: '$partner keeps this until ${they.subject} use${they.verb} it.',
           builder: (context) => _PromiseForm(partner: partner),
         ),
       ),
       child: all.isEmpty
-          ? const TableMessage(
+          ? TableMessage(
               title: 'One breakfast in bed',
               body: 'Write down something you’ll do when you’re together. '
-                  'They hold it until they want it.',
+                  '${they.subjectFirst} hold${they.verb} it until '
+                  '${they.subject} want${they.verb} it.',
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

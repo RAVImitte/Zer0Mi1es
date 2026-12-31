@@ -16,8 +16,12 @@ import 'package:zer0mi1es/core/theme/app_theme.dart';
 import 'package:zer0mi1es/core/time/clock_provider.dart';
 import 'package:zer0mi1es/core/widgets/app_offline_banner.dart';
 import 'package:zer0mi1es/features/auth/data/supabase_auth_repository.dart';
+import 'package:zer0mi1es/features/box/box_screen.dart';
+import 'package:zer0mi1es/features/canvas/data/canvas_repository.dart';
 import 'package:zer0mi1es/features/canvas/domain/stroke.dart';
 import 'package:zer0mi1es/features/canvas/presentation/card_back.dart';
+import 'package:zer0mi1es/features/canvas/presentation/sketchbook_screen.dart';
+import 'package:zer0mi1es/features/connection/domain/love_drop_message.dart';
 import 'package:zer0mi1es/features/couple/data/supabase_couple_repository.dart';
 import 'package:zer0mi1es/features/daily_question/domain/daily_question_state.dart';
 import 'package:zer0mi1es/features/daily_question/presentation/providers/question_providers.dart';
@@ -27,6 +31,14 @@ import 'package:zer0mi1es/features/figure/domain/figure.dart';
 import 'package:zer0mi1es/features/people/data/people.dart';
 import 'package:zer0mi1es/features/promises/data/promise_repository.dart';
 import 'package:zer0mi1es/features/today/presentation/providers/ritual_providers.dart';
+import 'package:zer0mi1es/features/together/online_provider.dart';
+import 'package:zer0mi1es/features/dates/special_date.dart';
+import 'package:zer0mi1es/features/dates/special_date_repository.dart';
+import 'package:zer0mi1es/features/hours/day_hours.dart';
+import 'package:zer0mi1es/features/meetings/meeting.dart';
+import 'package:zer0mi1es/features/meetings/meeting_repository.dart';
+import 'package:zer0mi1es/features/pet/pet_repository.dart';
+import 'package:zer0mi1es/features/streaks/streak_repository.dart';
 import 'package:zer0mi1es/features/visit/data/visit_repository.dart';
 import 'package:zer0mi1es/features/voice_drop/domain/voice_drop.dart';
 import 'package:zer0mi1es/features/voice_drop/presentation/providers/voice_providers.dart';
@@ -94,6 +106,22 @@ List<Override> world({
   List<Stroke> back = const [],
   Clothes? myClothes = mineOn,
   Clothes? partnerClothes = theirsOn,
+  TodayPhotos photos = const TodayPhotos(theyShared: true),
+  List<KeptNote> notes = const [],
+  List<KeptPage> pages = const [],
+  bool online = false,
+  bool iAmBunny = false,
+  Gender? savedGender,
+  List<VoiceDrop>? voices,
+  DateTime? askAfter,
+  List<Meeting>? meetings = const [],
+  List<SpecialDate>? dates = const [],
+  PetHome pet = const PetHome(),
+  DayHours? myHours,
+  DayHours? theirHours,
+  String? theirZone,
+  bool keepsHours = true,
+  BothDays? bothDays,
 }) =>
     [
       clockProvider.overrideWith((ref) => Stream.value(now ?? morning)),
@@ -105,24 +133,46 @@ List<Override> world({
       activeCoupleIdProvider
           .overrideWith((ref) => Stream.value(paired ? 'c1' : null)),
       partnerNameProvider.overrideWith((ref) => 'Mira Rao'),
-      myRoleProvider.overrideWith((ref) => 'bear'),
-      partnerRoleProvider.overrideWith((ref) => 'bunny'),
-      peopleProvider.overrideWith((ref) => const People(
-            me: Person(id: 'me', name: 'Sam', figure: me),
-            partner: Person(id: 'mira', name: 'Mira Rao', figure: mira),
+      myRoleProvider.overrideWith((ref) => iAmBunny ? 'bunny' : 'bear'),
+      partnerRoleProvider
+          .overrideWith((ref) => iAmBunny ? 'bear' : 'bunny'),
+      peopleProvider.overrideWith((ref) => People(
+            me: Person(
+                id: 'me',
+                name: 'Sam',
+                figure: me.copyWith(gender: savedGender),
+                hours: myHours),
+            partner: Person(
+                id: 'mira',
+                name: 'Mira Rao',
+                figure: mira,
+                timezone: theirZone,
+                hours: theirHours),
+            keepsHours: keepsHours,
           )),
       cardBackProvider.overrideWith((ref) => back),
       dailyQuestionStateProvider
           .overrideWith((ref) => Stream.value(today ?? question)),
       turnedCardsProvider.overrideWith(() => FixedTurned(turned)),
       todayPhotosPairProvider.overrideWith(
-          (ref) => const AsyncData(TodayPhotos(theyShared: true))),
+          (ref) => AsyncData(photos)),
+      keptNotesProvider.overrideWith((ref) => notes),
+      sketchbookProvider.overrideWith((ref) => pages),
+      partnerOnlineProvider.overrideWith(() => FixedOnline(online)),
       myClothesProvider.overrideWithValue(myClothes),
       partnerClothesProvider.overrideWithValue(partnerClothes),
+      outfitsReadyProvider.overrideWithValue(true),
       deckProvider.overrideWith((ref) => deck ?? const []),
       promisesProvider.overrideWith((ref) => promises ?? const []),
-      visitDateProvider.overrideWith((ref) => visit),
-      partnerVoicesProvider.overrideWith((ref) => Stream.value([
+      visitPlanProvider.overrideWith(
+          (ref) => visit == null ? null : (day: visit, askAfter: askAfter)),
+      meetingsProvider.overrideWith((ref) => meetings),
+      specialDatesProvider.overrideWith((ref) => dates),
+      petProvider.overrideWith((ref) => pet),
+      daysBothDidProvider.overrideWith((ref) =>
+          bothDays ??
+          (question: const <String>{}, photo: const <String>{}, outfit: const <String>{})),
+      partnerVoicesProvider.overrideWith((ref) => Stream.value(voices ?? [
             VoiceDrop(
               id: 'v1',
               senderId: 'mira',
@@ -142,6 +192,14 @@ class FixedTurned extends TurnedCards {
   Set<String> build() => initial;
 }
 
+class FixedOnline extends PartnerOnline {
+  FixedOnline(this.online);
+  final bool online;
+
+  @override
+  bool build() => online;
+}
+
 class FixedHeard extends HeardVoices {
   @override
   Set<String> build() => const {};
@@ -156,8 +214,9 @@ Future<void> show(
   Size size = phone,
   double textScale = 1,
   bool reduceMotion = false,
+  Map<String, Object> prefs = const {},
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({...prefs});
   tester.view
     ..devicePixelRatio = 2
     ..physicalSize = size * 2

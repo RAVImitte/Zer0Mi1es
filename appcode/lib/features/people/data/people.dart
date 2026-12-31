@@ -9,10 +9,20 @@ import '../../../core/utils/partner_scene.dart';
 import '../../auth/data/supabase_auth_repository.dart';
 import '../../couple/data/supabase_couple_repository.dart';
 import '../../figure/domain/figure.dart';
+import '../../figure/domain/looks.dart';
+import '../../home/home_memory.dart';
+import '../../hours/day_hours.dart';
+import '../../today/presentation/providers/today_signal.dart';
 
 @immutable
 class Person {
-  const Person({required this.id, this.name, this.timezone, this.figure});
+  const Person({
+    required this.id,
+    this.name,
+    this.timezone,
+    this.figure,
+    this.hours,
+  });
 
   final String id;
   final String? name;
@@ -21,20 +31,27 @@ class Person {
   /// Null until they draw themselves.
   final Figure? figure;
 
+  /// Null until they say when they are up.
+  final DayHours? hours;
+
   factory Person.fromRow(Map<String, dynamic> row) => Person(
         id: row['id'] as String,
         name: row['display_name'] as String?,
         timezone: row['timezone'] as String?,
         figure: Figure.fromJson(row['figure']),
+        hours: DayHours.fromJson(row['day_hours']),
       );
 }
 
 @immutable
 class People {
-  const People({this.me, this.partner});
+  const People({this.me, this.partner, this.keepsHours = true});
 
   final Person? me;
   final Person? partner;
+
+  /// False when this database cannot save anyone's hours yet.
+  final bool keepsHours;
 }
 
 class PeopleRepository {
@@ -58,19 +75,19 @@ class PeopleRepository {
       }
     }
     final ids = [uid, ?partnerId];
-    List<Map<String, dynamic>> rows;
-    try {
-      rows = await _client
-          .from('profiles')
-          .select('id, display_name, timezone, figure')
-          .inFilter('id', ids);
-    } on PostgrestException catch (e) {
-      // 42703: the figure column has not been added to this database yet.
-      if (e.code != '42703') rethrow;
-      rows = await _client
-          .from('profiles')
-          .select('id, display_name, timezone')
-          .inFilter('id', ids);
+    // An older database does not have the later columns yet.
+    var columns = 'id, display_name, timezone, figure, day_hours';
+    late List<Map<String, dynamic>> rows;
+    while (true) {
+      try {
+        rows =
+            await _client.from('profiles').select(columns).inFilter('id', ids);
+        break;
+      } on PostgrestException catch (e) {
+        final last = columns.lastIndexOf(', ');
+        if (e.code != '42703' || columns.endsWith('timezone')) rethrow;
+        columns = columns.substring(0, last);
+      }
     }
     Person? find(String? id) {
       for (final row in rows) {
@@ -79,7 +96,11 @@ class PeopleRepository {
       return null;
     }
 
-    return People(me: find(uid), partner: find(partnerId));
+    return People(
+      me: find(uid),
+      partner: find(partnerId),
+      keepsHours: columns.endsWith('day_hours'),
+    );
   }
 
   Future<void> saveFigure(Figure figure) async {
@@ -89,6 +110,14 @@ class PeopleRepository {
         .from('profiles')
         .update({'figure': figure.toJson()}).eq('id', uid);
   }
+
+  Future<void> saveHours(DayHours hours) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('Not signed in');
+    await _client
+        .from('profiles')
+        .update({'day_hours': hours.toJson()}).eq('id', uid);
+  }
 }
 
 final peopleRepositoryProvider = Provider<PeopleRepository>(
@@ -97,16 +126,29 @@ final peopleRepositoryProvider = Provider<PeopleRepository>(
 final peopleProvider = FutureProvider<People>((ref) {
   ref.watch(currentUserIdProvider);
   final coupleId = ref.watch(activeCoupleIdProvider.select((v) => v.value));
+  // The partner may have changed their hours while this was open.
+  ref.listen(todaySignalProvider, (_, look) {
+    if (!look.routine) ref.invalidateSelf();
+  });
   return ref.watch(peopleRepositoryProvider).load(coupleId);
 });
 
-final myFigureProvider = Provider<Figure>((ref) =>
-    ref.watch(peopleProvider).value?.me?.figure ??
-    Figure.defaultFor(ref.watch(myRoleProvider).value));
+/// Both of them, as last seen until the server answers.
+final knownPeopleProvider = Provider<People?>((ref) => liveOr(
+    ref.watch(peopleProvider), ref.watch(rememberedProvider)?.people,
+    blank: (people) => people.partner == null));
 
-final partnerFigureProvider = Provider<Figure>((ref) =>
-    ref.watch(peopleProvider).value?.partner?.figure ??
-    Figure.defaultFor(ref.watch(partnerRoleProvider).value));
+final myFigureProvider = Provider<Figure>((ref) => figureOf(
+    ref.watch(knownPeopleProvider)?.me?.figure,
+    ref.watch(myRoleProvider).value));
+
+final partnerFigureProvider = Provider<Figure>((ref) => figureOf(
+    ref.watch(knownPeopleProvider)?.partner?.figure,
+    ref.watch(partnerRoleProvider).value));
+
+/// How to write about the partner.
+final partnerPronounsProvider = Provider<Pronouns>((ref) => Pronouns.of(
+    ref.watch(partnerFigureProvider.select((figure) => figure.gender))));
 
 @immutable
 class PartnerClock {
@@ -122,7 +164,7 @@ class PartnerClock {
 
 /// Null when the partner's time zone is not known.
 final partnerClockProvider = Provider<PartnerClock?>((ref) {
-  final zone = ref.watch(peopleProvider).value?.partner?.timezone;
+  final zone = ref.watch(knownPeopleProvider)?.partner?.timezone;
   final now = ref.watch(nowProvider);
   final theirs = timeIn(zone, now);
   if (theirs == null) return null;
