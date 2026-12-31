@@ -4,4 +4,11 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- Debug builds only. Shows the widget at every size, with made-up people. -->
+        <activity
+            android:name=".WidgetPreviewActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Light.NoTitleBar" />
+    </application>
 </manifest>

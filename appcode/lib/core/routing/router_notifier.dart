@@ -10,17 +10,22 @@ class RouterNotifier extends ChangeNotifier {
     // Listen to changes in auth state or registration status and notify GoRouter
     _ref.listen(
       authStateProvider,
-      (_, __) => notifyListeners(),
+      (_, _) => notifyListeners(),
+    );
+
+    _ref.listen(
+      passwordRecoveryProvider,
+      (_, _) => notifyListeners(),
     );
 
     _ref.listen(
       registrationStatusProvider,
-      (_, __) => notifyListeners(),
+      (_, _) => notifyListeners(),
     );
 
     _ref.listen(
       appStartupProvider,
-      (_, __) => notifyListeners(),
+      (_, _) => notifyListeners(),
     );
   }
 }

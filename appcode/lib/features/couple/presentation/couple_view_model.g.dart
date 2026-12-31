@@ -15,15 +15,15 @@ final coupleViewModelProvider = CoupleViewModelProvider._();
 final class CoupleViewModelProvider
     extends $NotifierProvider<CoupleViewModel, CoupleState> {
   CoupleViewModelProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'coupleViewModelProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'coupleViewModelProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$coupleViewModelHash();
@@ -49,8 +49,14 @@ abstract class _$CoupleViewModel extends $Notifier<CoupleState> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<CoupleState, CoupleState>;
-    final element = ref.element as $ClassProviderElement<
-        AnyNotifier<CoupleState, CoupleState>, CoupleState, Object?, Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<CoupleState, CoupleState>,
+              CoupleState,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

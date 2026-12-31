@@ -12,20 +12,24 @@ part of 'supabase_couple_repository.dart';
 @ProviderFor(coupleRepository)
 final coupleRepositoryProvider = CoupleRepositoryProvider._();
 
-final class CoupleRepositoryProvider extends $FunctionalProvider<
-    CoupleRepository,
-    CoupleRepository,
-    CoupleRepository> with $Provider<CoupleRepository> {
+final class CoupleRepositoryProvider
+    extends
+        $FunctionalProvider<
+          CoupleRepository,
+          CoupleRepository,
+          CoupleRepository
+        >
+    with $Provider<CoupleRepository> {
   CoupleRepositoryProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'coupleRepositoryProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'coupleRepositoryProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$coupleRepositoryHash();
@@ -49,7 +53,7 @@ final class CoupleRepositoryProvider extends $FunctionalProvider<
   }
 }
 
-String _$coupleRepositoryHash() => r'44ebc4f113e78d6df82154cc6b4033fa33085ac6';
+String _$coupleRepositoryHash() => r'91e98cb4a75e979e894baa1d2b106a022b090d11';
 
 @ProviderFor(activeCoupleId)
 final activeCoupleIdProvider = ActiveCoupleIdProvider._();
@@ -58,15 +62,15 @@ final class ActiveCoupleIdProvider
     extends $FunctionalProvider<AsyncValue<String?>, String?, Stream<String?>>
     with $FutureModifier<String?>, $StreamProvider<String?> {
   ActiveCoupleIdProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'activeCoupleIdProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'activeCoupleIdProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$activeCoupleIdHash();
@@ -82,7 +86,7 @@ final class ActiveCoupleIdProvider
   }
 }
 
-String _$activeCoupleIdHash() => r'd6df1291255e658c24f0bd89438fac2202bf7d02';
+String _$activeCoupleIdHash() => r'd413cf74a83951ae86de12a61f1b237d1cbfd611';
 
 @ProviderFor(partnerName)
 final partnerNameProvider = PartnerNameProvider._();
@@ -91,15 +95,15 @@ final class PartnerNameProvider
     extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
     with $FutureModifier<String?>, $FutureProvider<String?> {
   PartnerNameProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'partnerNameProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'partnerNameProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$partnerNameHash();
@@ -115,7 +119,7 @@ final class PartnerNameProvider
   }
 }
 
-String _$partnerNameHash() => r'ed23c6611e72a705d22c7e11f979cb02268f9ed1';
+String _$partnerNameHash() => r'270fdb0848222286403b4f9228c5b3bf00ba91cf';
 
 @ProviderFor(partnerRole)
 final partnerRoleProvider = PartnerRoleProvider._();
@@ -124,15 +128,15 @@ final class PartnerRoleProvider
     extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
     with $FutureModifier<String?>, $FutureProvider<String?> {
   PartnerRoleProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'partnerRoleProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'partnerRoleProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$partnerRoleHash();
@@ -148,7 +152,7 @@ final class PartnerRoleProvider
   }
 }
 
-String _$partnerRoleHash() => r'a3dd889ae3af08cf1515184f7c13f24e6669b3a5';
+String _$partnerRoleHash() => r'a9680868798d790fddf7699729f90069af7e88de';
 
 @ProviderFor(myRole)
 final myRoleProvider = MyRoleProvider._();
@@ -157,15 +161,15 @@ final class MyRoleProvider
     extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
     with $FutureModifier<String?>, $FutureProvider<String?> {
   MyRoleProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'myRoleProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'myRoleProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$myRoleHash();
@@ -181,4 +185,4 @@ final class MyRoleProvider
   }
 }
 
-String _$myRoleHash() => r'0478922f9ac8801d34b23c398c1361512966ff9b';
+String _$myRoleHash() => r'a2aaea603b915c804b9fd7071fff06cce12f7a34';

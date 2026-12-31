@@ -16,15 +16,15 @@ final class AuthRepositoryProvider
     extends $FunctionalProvider<AuthRepository, AuthRepository, AuthRepository>
     with $Provider<AuthRepository> {
   AuthRepositoryProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'authRepositoryProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'authRepositoryProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$authRepositoryHash();
@@ -48,24 +48,25 @@ final class AuthRepositoryProvider
   }
 }
 
-String _$authRepositoryHash() => r'f62ab297b398ab67b94a2c6d28cd41ffe7077cc2';
+String _$authRepositoryHash() => r'49b4bef701d64bd4f2cc06473188073a4786160f';
 
 @ProviderFor(authState)
 final authStateProvider = AuthStateProvider._();
 
-final class AuthStateProvider extends $FunctionalProvider<AsyncValue<AuthState>,
-        AuthState, Stream<AuthState>>
+final class AuthStateProvider
+    extends
+        $FunctionalProvider<AsyncValue<AuthState>, AuthState, Stream<AuthState>>
     with $FutureModifier<AuthState>, $StreamProvider<AuthState> {
   AuthStateProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'authStateProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'authStateProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$authStateHash();
@@ -90,15 +91,15 @@ final class RegistrationStatusProvider
     extends $FunctionalProvider<AsyncValue<String>, String, Stream<String>>
     with $FutureModifier<String>, $StreamProvider<String> {
   RegistrationStatusProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'registrationStatusProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'registrationStatusProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$registrationStatusHash();
@@ -115,4 +116,4 @@ final class RegistrationStatusProvider
 }
 
 String _$registrationStatusHash() =>
-    r'483b64bc0a8178537637782a9d77417bbd49e555';
+    r'd4c6a210f60503fd7430c0fa293b5fffdc7d3102';

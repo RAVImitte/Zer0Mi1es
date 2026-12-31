@@ -20,6 +20,85 @@ class SupabaseQuestionRepository implements QuestionRepository {
   final PushDispatcher _push;
 
   @override
+  Future<DailyQuestionState> todaysQuestion(String coupleId) async {
+    final uid = _client.auth.currentUser?.id;
+    final connectionRes = await _client
+        .from('daily_connections')
+        .select()
+        .eq('couple_id', coupleId)
+        // A question written for tomorrow must not replace today's.
+        .lte('date', sharedDay())
+        .order('date', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    if (connectionRes == null) {
+      return DailyQuestionState.waiting();
+    }
+
+    final connectionId = connectionRes['id'] as String;
+    final answersRes = await _client
+        .from('daily_answers')
+        .select()
+        .eq('daily_connection_id', connectionId);
+
+    String? myAnswer;
+    String? partnerAnswer;
+    String? myGuess;
+    String? partnerGuess;
+
+    for (final row in answersRes) {
+      if (row['user_id'] == uid) {
+        myAnswer = row['answer'] as String?;
+        myGuess = row['guess'] as String?;
+      } else {
+        partnerAnswer = row['answer'] as String?;
+        partnerGuess = row['guess'] as String?;
+      }
+    }
+
+    final partnerHasAnswered =
+        await _client.rpc(
+              'has_partner_answered',
+              params: {'connection_id': connectionId},
+            )
+            as bool;
+    var partnerHasGuessed = false;
+    try {
+      partnerHasGuessed =
+          await _client.rpc(
+                'has_partner_guessed',
+                params: {'connection_id': connectionId},
+              )
+              as bool;
+    } catch (_) {
+      // Guessing is optional. It must not hide the question.
+    }
+
+    final QuestionStatus status;
+    if (myAnswer != null && myAnswer.isNotEmpty && partnerHasAnswered) {
+      status = QuestionStatus.revealed;
+    } else if (myAnswer != null && myAnswer.isNotEmpty) {
+      status = QuestionStatus.waitingForPartner;
+    } else {
+      status = QuestionStatus.readyToAnswer;
+    }
+
+    return DailyQuestionState(
+      status: status,
+      connectionId: connectionId,
+      questionText: connectionRes['question'] as String,
+      creatorId: connectionRes['creator_id'] as String,
+      myAnswer: myAnswer,
+      partnerAnswer: partnerAnswer,
+      myGuess: myGuess,
+      partnerGuess: partnerGuess,
+      partnerHasAnswered: partnerHasAnswered,
+      partnerHasGuessedRpc: partnerHasGuessed,
+    );
+  }
+
+  @override
   Stream<DailyQuestionState> watchDailyQuestion(String coupleId) {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return Stream.value(DailyQuestionState.loading());
@@ -28,74 +107,10 @@ class SupabaseQuestionRepository implements QuestionRepository {
 
     Future<void> fetchState() async {
       try {
-        final connectionRes = await _client
-            .from('daily_connections')
-            .select()
-            .eq('couple_id', coupleId)
-            .order('date', ascending: false)
-            .limit(1)
-            .maybeSingle();
-
-        if (connectionRes == null) {
-          if (!controller.isClosed) controller.add(DailyQuestionState.waiting());
-          return;
-        }
-
-        final connectionId = connectionRes['id'] as String;
-        final answersRes = await _client
-            .from('daily_answers')
-            .select()
-            .eq('daily_connection_id', connectionId);
-
-        String? myAnswer;
-        String? partnerAnswer;
-        String? myGuess;
-        String? partnerGuess;
-
-        for (final row in answersRes) {
-          if (row['user_id'] == uid) {
-            myAnswer = row['answer'] as String?;
-            myGuess = row['guess'] as String?;
-          } else {
-            partnerAnswer = row['answer'] as String?;
-            partnerGuess = row['guess'] as String?;
-          }
-        }
-
-        final partnerHasAnswered = await _client.rpc(
-              'has_partner_answered',
-              params: {'connection_id': connectionId},
-            ) as bool;
-        final partnerHasGuessed = await _client.rpc(
-              'has_partner_guessed',
-              params: {'connection_id': connectionId},
-            ) as bool;
-
-        final QuestionStatus status;
-        if (myAnswer != null && myAnswer.isNotEmpty && partnerHasAnswered) {
-          status = QuestionStatus.revealed;
-        } else if (myAnswer != null && myAnswer.isNotEmpty) {
-          status = QuestionStatus.waitingForPartner;
-        } else {
-          status = QuestionStatus.readyToAnswer;
-        }
-
-        if (!controller.isClosed) {
-          controller.add(DailyQuestionState(
-            status: status,
-            connectionId: connectionId,
-            questionText: connectionRes['question'] as String,
-            creatorId: connectionRes['creator_id'] as String,
-            myAnswer: myAnswer,
-            partnerAnswer: partnerAnswer,
-            myGuess: myGuess,
-            partnerGuess: partnerGuess,
-            partnerHasAnswered: partnerHasAnswered,
-            partnerHasGuessedRpc: partnerHasGuessed,
-          ));
-        }
-      } catch (_) {
-        if (!controller.isClosed) controller.add(DailyQuestionState.waiting());
+        final state = await todaysQuestion(coupleId);
+        if (!controller.isClosed) controller.add(state);
+      } catch (e, st) {
+        if (!controller.isClosed) controller.addError(e, st);
       }
     }
 
@@ -149,31 +164,33 @@ class SupabaseQuestionRepository implements QuestionRepository {
 
     final existing = await _client
         .from('daily_answers')
-        .select('id, answer, guess')
+        .select('id, answer')
         .eq('daily_connection_id', connectionId)
         .eq('user_id', uid)
         .maybeSingle();
 
     if (existing != null) {
       final existingAnswer = existing['answer'] as String? ?? '';
-      final existingGuess = existing['guess'] as String? ?? '';
-      await _client.from('daily_answers').update({
-        'answer': answer.isNotEmpty ? answer : existingAnswer,
-        'guess': guess.isNotEmpty ? guess : existingGuess,
-      }).eq('id', existing['id']);
+      await _client
+          .from('daily_answers')
+          .update({
+            'answer': answer.isNotEmpty ? answer : existingAnswer,
+            if (guess.isNotEmpty) 'guess': guess,
+          })
+          .eq('id', existing['id']);
     } else {
       await _client.from('daily_answers').insert({
         'daily_connection_id': connectionId,
         'user_id': uid,
         'answer': answer,
-        'guess': guess,
+        if (guess.isNotEmpty) 'guess': guess,
       });
     }
 
-    await _push.notify(table: 'daily_answers', record: {
-      'couple_id': coupleId,
-      'user_id': uid,
-    });
+    await _push.notify(
+      table: 'daily_answers',
+      record: {'couple_id': coupleId, 'user_id': uid},
+    );
   }
 
   @override
@@ -185,10 +202,26 @@ class SupabaseQuestionRepository implements QuestionRepository {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return;
 
-    await _client.from('daily_answers').update({
-      'answer': answer,
-      'guess': guess,
-    }).eq('daily_connection_id', connectionId).eq('user_id', uid);
+    await _client
+        .from('daily_answers')
+        .update({'answer': answer, 'guess': guess})
+        .eq('daily_connection_id', connectionId)
+        .eq('user_id', uid);
+  }
+
+  @override
+  Future<TomorrowQuestion?> tomorrowsQuestion(String coupleId) async {
+    final row = await _client
+        .from('daily_connections')
+        .select('question, creator_id')
+        .eq('couple_id', coupleId)
+        .eq('date', sharedDay(offset: 1))
+        .maybeSingle();
+    if (row == null) return null;
+    return TomorrowQuestion(
+      text: row['question'] as String,
+      mine: row['creator_id'] == _client.auth.currentUser?.id,
+    );
   }
 
   @override
@@ -199,7 +232,9 @@ class SupabaseQuestionRepository implements QuestionRepository {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return;
 
-    final tomorrow = isoDate(DateTime.now().add(const Duration(days: 1)));
+    final existing = await tomorrowsQuestion(coupleId);
+    if (existing != null && !existing.mine) throw const TomorrowTaken();
+    final tomorrow = sharedDay(offset: 1);
     await _client.from('daily_connections').upsert({
       'couple_id': coupleId,
       'date': tomorrow,

@@ -69,7 +69,7 @@ class SupabaseConnectionRepository implements ConnectionRepository {
       'user_id': uid,
       'type': type,
       if (note != null && note.isNotEmpty) 'message': note,
-      if (type == 'Note' && emoji != null && emoji.isNotEmpty) 'emoji': emoji,
+      if (emoji != null && emoji.isNotEmpty) 'emoji': emoji,
     });
   }
 
@@ -81,7 +81,7 @@ class SupabaseConnectionRepository implements ConnectionRepository {
       'couple_id': coupleId,
       'user_id': uid,
       'mood': mood,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'couple_id, user_id');
   }
 
@@ -195,8 +195,33 @@ class SupabaseConnectionRepository implements ConnectionRepository {
   @override
   Future<List<LatestLoveNote>> fetchLatestNotes(String coupleId) async {
     final rows = await _loveDropRows(coupleId);
-    debugPrint('fetchLatestNotes couple=$coupleId rows=${rows.length}');
     return _latestNotesFromRows(rows);
+  }
+
+  @override
+  Future<List<AwayDrop>> fetchDropsSince(
+    String coupleId,
+    DateTime since,
+  ) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return const [];
+    final rows = await _client
+        .from('love_drops')
+        .select('type, message, emoji, created_at')
+        .eq('couple_id', coupleId)
+        .neq('sender_id', uid)
+        .gt('created_at', since.toUtc().toIso8601String())
+        .order('created_at', ascending: true)
+        .limit(40);
+    return [
+      for (final row in rows)
+        AwayDrop(
+          type: row['type'] as String,
+          message: (row['message'] as String?)?.trim(),
+          emoji: row['emoji'] as String?,
+          createdAt: DateTime.parse(row['created_at'] as String),
+        ),
+    ];
   }
 
   Future<List<dynamic>> _loveDropRows(String coupleId) async {
@@ -240,6 +265,8 @@ List<LatestLoveNote> _latestNotesFromRows(List<dynamic> rows) {
     final sender = row['sender_id'] as String?;
     final message = (row['message'] as String?)?.trim();
     if (sender == null || message == null || message.isEmpty) continue;
+    // Promises have their own place and never expire like a note.
+    if (row['type'] == 'Promise') continue;
     parsed.add(_NoteRow(
       sender,
       message,

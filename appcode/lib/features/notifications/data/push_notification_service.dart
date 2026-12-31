@@ -6,10 +6,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/supabase/supabase_providers.dart';
+import '../../home_widget/widget_snapshot.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  debugPrint('Handling a background message: ${message.messageId}');
+  // Something changed for the couple, so the widget looks again.
+  try {
+    await expireWidget();
+  } catch (e) {
+    debugPrint('widget not told: $e');
+  }
 }
 
 final pushNotificationServiceProvider = Provider<PushNotificationService>((ref) {
@@ -27,7 +33,7 @@ class PushNotificationService {
   Future<void> initialize() async {
     try {
       const androidSettings =
-          AndroidInitializationSettings('@mipmap/launcher_icon');
+          AndroidInitializationSettings('@drawable/ic_heart');
       const initSettings = InitializationSettings(android: androidSettings);
       await _localNotifications.initialize(settings: initSettings);
     } catch (e) {

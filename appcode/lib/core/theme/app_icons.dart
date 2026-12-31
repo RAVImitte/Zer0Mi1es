@@ -21,6 +21,7 @@ abstract final class AppIcons {
   static IconData get mood => PhosphorIconsRegular.smiley;
   static IconData get talk => PhosphorIconsRegular.phone;
   static IconData get more => PhosphorIconsRegular.dotsThreeOutline;
+  static IconData get together => PhosphorIconsRegular.images;
   static IconData get love => PhosphorIconsRegular.heart;
   static IconData get sleep => PhosphorIconsRegular.moon;
   static IconData get wake => PhosphorIconsRegular.sun;
@@ -46,5 +47,7 @@ abstract final class AppIcons {
   static IconData get wifiSlash => PhosphorIconsRegular.wifiSlash;
   static IconData get hourglass => PhosphorIconsRegular.hourglass;
   static IconData get bell => PhosphorIconsRegular.bell;
+  static IconData get turn => PhosphorIconsRegular.arrowsClockwise;
+  static IconData get chevron => PhosphorIconsRegular.caretRight;
   static IconData get help => PhosphorIconsRegular.question;
 }

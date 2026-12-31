@@ -1,52 +1,69 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../core/supabase/supabase_providers.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../connection/data/supabase_connection_repository.dart';
 import '../../../connection/domain/love_drop_message.dart';
 import '../../../couple/data/supabase_couple_repository.dart';
-import '../../../daily_photo/data/supabase_photo_repository.dart';
-import '../../../daily_question/data/supabase_question_repository.dart';
-import '../../../outfit/data/supabase_outfit_repository.dart';
 
 final loveDropsProvider =
     StreamProvider.autoDispose.family<LoveDropMessage, String>((ref, coupleId) {
   return ref.watch(connectionRepositoryProvider).watchLoveDrops(coupleId);
 });
 
-class IsAsleepNotifier extends Notifier<bool> {
+/// Cards the partner left while this phone was closed or asleep.
+final awayDropsProvider =
+    NotifierProvider.autoDispose<AwayDrops, List<AwayDrop>>(AwayDrops.new);
+
+class AwayDrops extends Notifier<List<AwayDrop>> {
+  /// Older cards are history, not news.
+  static const _window = Duration(hours: 24);
+
   @override
-  bool build() => false;
+  List<AwayDrop> build() => const [];
 
-  void toggle() => state = !state;
+  Future<void> check() async {
+    final coupleId = ref.read(activeCoupleIdProvider).value;
+    if (coupleId == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = CacheKeys.dropsSeen(coupleId);
+      final seen = DateTime.tryParse(prefs.getString(key) ?? '');
+      if (seen == null) {
+        // First open on this phone. Do not replay old history.
+        await _markSeen(DateTime.now());
+        return;
+      }
+      final oldest = DateTime.now().subtract(_window);
+      final drops = await ref
+          .read(connectionRepositoryProvider)
+          .fetchDropsSince(coupleId, seen.isAfter(oldest) ? seen : oldest);
+      if (!ref.mounted || drops.isEmpty) return;
+      state = groupDrops(drops);
+    } catch (e) {
+      debugPrint('checking for cards failed: $e');
+    }
+  }
+
+  Future<void> clear() async {
+    final last = state.isEmpty ? null : state.last.createdAt;
+    state = const [];
+    // Server time of the last card seen, so a slow phone clock skips nothing.
+    if (last != null) await _markSeen(last);
+  }
+
+  /// A card that arrived while the app was open counts as seen.
+  Future<void> sawLive() => _markSeen(DateTime.now());
+
+  Future<void> _markSeen(DateTime at) async {
+    final coupleId = ref.read(activeCoupleIdProvider).value;
+    if (coupleId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final key = CacheKeys.dropsSeen(coupleId);
+    // Only ever forwards, so closing an old stack cannot replay newer cards.
+    final before = DateTime.tryParse(prefs.getString(key) ?? '');
+    if (before != null && !at.isAfter(before)) return;
+    await prefs.setString(key, at.toUtc().toIso8601String());
+  }
 }
-
-final isAsleepProvider =
-    NotifierProvider<IsAsleepNotifier, bool>(IsAsleepNotifier.new);
-
-final outfitCompletedProvider = StreamProvider.autoDispose<bool>((ref) {
-  final coupleId = ref.watch(activeCoupleIdProvider.select((v) => v.value));
-  if (coupleId == null) return Stream.value(false);
-  return ref
-      .watch(outfitRepositoryProvider)
-      .watchMyOutfit(coupleId)
-      .map((outfit) => outfit != null);
-});
-
-final photoCompletedProvider = StreamProvider.autoDispose<bool>((ref) {
-  final coupleId = ref.watch(activeCoupleIdProvider.select((v) => v.value));
-  final uid = ref.watch(supabaseClientProvider).auth.currentUser?.id;
-  if (coupleId == null || uid == null) return Stream.value(false);
-  return ref
-      .watch(photoRepositoryProvider)
-      .watchTodayPhotos(coupleId)
-      .map((photos) => photos.any((photo) => photo.userId == uid));
-});
-
-final questionCompletedProvider = StreamProvider.autoDispose<bool>((ref) {
-  final coupleId = ref.watch(activeCoupleIdProvider.select((v) => v.value));
-  if (coupleId == null) return Stream.value(false);
-  return ref
-      .watch(questionRepositoryProvider)
-      .watchDailyQuestion(coupleId)
-      .map((state) => state.myAnswer != null);
-});

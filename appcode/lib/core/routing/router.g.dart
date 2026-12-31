@@ -16,15 +16,15 @@ final class AppStartupProvider
     extends $FunctionalProvider<AsyncValue<void>, void, FutureOr<void>>
     with $FutureModifier<void>, $FutureProvider<void> {
   AppStartupProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'appStartupProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'appStartupProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$appStartupHash();
@@ -40,7 +40,7 @@ final class AppStartupProvider
   }
 }
 
-String _$appStartupHash() => r'ff5cacd11da90bf9e2597d9e69ecca5c6e2751d7';
+String _$appStartupHash() => r'e96cdfa66c173908588ec597ae0b444aff547ed2';
 
 @ProviderFor(router)
 final routerProvider = RouterProvider._();
@@ -49,15 +49,15 @@ final class RouterProvider
     extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
     with $Provider<GoRouter> {
   RouterProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'routerProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'routerProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$routerHash();
@@ -81,4 +81,4 @@ final class RouterProvider
   }
 }
 
-String _$routerHash() => r'b01acc0cbb478a575140a8e4436030638ab6dd2b';
+String _$routerHash() => r'c5a0e02b5acc9313d94f12c63264bb538f1b1d8f';

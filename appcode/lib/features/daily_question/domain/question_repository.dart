@@ -1,6 +1,23 @@
 import 'daily_question_state.dart';
 
+class TomorrowQuestion {
+  const TomorrowQuestion({required this.text, required this.mine});
+
+  final String text;
+  final bool mine;
+}
+
+/// The partner already wrote tomorrow's question.
+class TomorrowTaken implements Exception {
+  const TomorrowTaken();
+}
+
 abstract class QuestionRepository {
+  Future<TomorrowQuestion?> tomorrowsQuestion(String coupleId);
+
+  /// Reads it once, without staying connected.
+  Future<DailyQuestionState> todaysQuestion(String coupleId);
+
   Stream<DailyQuestionState> watchDailyQuestion(String coupleId);
 
   Future<void> submitAnswer(String connectionId, String answer, String guess);

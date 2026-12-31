@@ -10,7 +10,25 @@ abstract final class CacheKeys {
   static const partnerName = 'partner_name';
   static const myRole = 'my_role_cache';
   static const dismissedVoiceIds = 'dismissed_voice_ids';
+  static const turnedCards = 'turned_cards';
+  static const howSeen = 'home_guide_v3';
   static String loveNotes(String coupleId) => 'love_notes_$coupleId';
+  static String dropsSeen(String coupleId) => 'drops_seen_$coupleId';
+  static String nudge(String coupleId) => 'nudge_$coupleId';
+
+  /// Everything tied to a person or couple. Cleared on sign-out.
+  static bool isPersonal(String key) =>
+      const {
+        registrationStatus,
+        activeCoupleId,
+        partnerName,
+        myRole,
+        dismissedVoiceIds,
+        turnedCards,
+      }.contains(key) ||
+      key.startsWith('love_notes_') ||
+      key.startsWith('drops_seen_') ||
+      key.startsWith('nudge_');
 }
 
 abstract final class NotificationConstants {

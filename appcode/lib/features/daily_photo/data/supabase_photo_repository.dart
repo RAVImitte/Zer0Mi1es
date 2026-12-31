@@ -29,7 +29,7 @@ class SupabasePhotoRepository implements PhotoRepository {
     if (uid == null) return;
 
     final bytes = await imageFile.readAsBytes();
-    final today = isoDate();
+    final today = sharedDay();
     final storagePath = '$coupleId/$uid/$today.jpg';
 
     await _client.storage.from('photos').uploadBinary(
@@ -54,7 +54,7 @@ class SupabasePhotoRepository implements PhotoRepository {
 
   @override
   Stream<List<DailyPhoto>> watchTodayPhotos(String coupleId) async* {
-    final today = isoDate();
+    final today = sharedDay();
 
     final initialData = await _client
         .from('daily_photos')
@@ -82,7 +82,7 @@ class SupabasePhotoRepository implements PhotoRepository {
   Future<bool> hasPartnerUploadedPhoto(String coupleId) async {
     final response = await _client.rpc('has_partner_uploaded_photo', params: {
       'c_id': coupleId,
-      'p_date': isoDate(),
+      'p_date': sharedDay(),
     });
     return response as bool? ?? false;
   }

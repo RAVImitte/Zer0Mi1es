@@ -4,13 +4,19 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../app/splash_screen.dart';
 import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/auth/presentation/auth_screen.dart';
+import '../../features/auth/presentation/new_password_screen.dart';
 import '../../features/auth/presentation/profile_setup_screen.dart';
 import '../../features/couple/presentation/couple_screen.dart';
-import '../../features/daily_photo/presentation/daily_photo_screen.dart';
-import '../../features/daily_question/presentation/daily_question_screen.dart';
 import '../../features/canvas/presentation/canvas_screen.dart';
+import '../../features/deck/presentation/deck_screen.dart';
+import '../../features/figure/presentation/figure_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
-import '../../features/outfit/presentation/outfit_screen.dart';
+import '../../features/promises/presentation/promises_screen.dart';
+import '../../features/settings/settings_screen.dart';
+import '../../features/today/presentation/today_screen.dart';
+import '../../features/us/us_screen.dart';
+import '../../features/visit/presentation/visit_screen.dart';
+import '../../features/voice_drop/presentation/voice_screen.dart';
 import '../constants/app_constants.dart';
 import 'app_routes.dart';
 import 'router_notifier.dart';
@@ -43,6 +49,12 @@ GoRouter router(Ref ref) {
         return state.matchedLocation == AppRoutes.auth ? null : AppRoutes.auth;
       }
 
+      if (ref.read(passwordRecoveryProvider)) {
+        return state.matchedLocation == AppRoutes.newPassword
+            ? null
+            : AppRoutes.newPassword;
+      }
+
       final registrationStatusStream = ref.read(registrationStatusProvider);
       final isStatusLoading =
           registrationStatusStream.isLoading && !registrationStatusStream.hasValue;
@@ -63,6 +75,7 @@ GoRouter router(Ref ref) {
           status == RegistrationStatus.allDone) {
         final isSetupRoute = state.matchedLocation == AppRoutes.splash ||
             state.matchedLocation == AppRoutes.auth ||
+            state.matchedLocation == AppRoutes.newPassword ||
             state.matchedLocation == AppRoutes.profileSetup;
         if (isSetupRoute) {
           return AppRoutes.home;
@@ -81,6 +94,10 @@ GoRouter router(Ref ref) {
         builder: (context, state) => const AuthScreen(),
       ),
       GoRoute(
+        path: AppRoutes.newPassword,
+        builder: (context, state) => const NewPasswordScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.profileSetup,
         builder: (context, state) => const ProfileSetupScreen(),
       ),
@@ -89,16 +106,40 @@ GoRouter router(Ref ref) {
         builder: (context, state) => const CoupleScreen(),
       ),
       GoRoute(
-        path: AppRoutes.dailyQuestion,
-        builder: (context, state) => const DailyQuestionScreen(),
+        path: AppRoutes.question,
+        builder: (context, state) => const QuestionScreen(),
       ),
       GoRoute(
-        path: AppRoutes.outfit,
-        builder: (context, state) => const OutfitScreen(),
+        path: AppRoutes.photo,
+        builder: (context, state) => const PhotoScreen(),
       ),
       GoRoute(
-        path: AppRoutes.dailyPhoto,
-        builder: (context, state) => const DailyPhotoScreen(),
+        path: AppRoutes.voice,
+        builder: (context, state) => const VoiceScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.us,
+        builder: (context, state) => const UsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.deck,
+        builder: (context, state) => const DeckScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.promises,
+        builder: (context, state) => const PromisesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.visit,
+        builder: (context, state) => const VisitScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.figure,
+        builder: (context, state) => const FigureScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.canvas,

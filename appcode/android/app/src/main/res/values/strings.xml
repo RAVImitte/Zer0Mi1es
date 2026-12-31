@@ -1,5 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="partner_widget_description">Your partner\'s presence</string>
-    <string name="partner_widget_placeholder_name">Partner</string>
+    <string name="partner_widget_description">See how your partner is, and send a kiss or a hug in one tap</string>
+    <string name="widget_open">Open Zero Miles</string>
+    <string name="widget_pair">Pair up in Zero Miles</string>
+    <string name="widget_sign_in">Sign in to Zero Miles</string>
+    <string name="widget_you">You</string>
+    <string name="widget_set_mood">Set mood</string>
+    <string name="widget_kiss">Kiss</string>
+    <string name="widget_hug">Hug</string>
+    <string name="widget_question">Question</string>
+    <string name="widget_photo">Photo</string>
+    <string name="widget_your_turn">Your turn</string>
+    <string name="widget_sending">Sending</string>
+    <string name="widget_sent">Sent</string>
+    <string name="widget_not_sent">Not sent</string>
+    <string name="widget_check">Check app</string>
+    <string name="widget_send_hint">Send %1$s to %2$s</string>
+    <string name="widget_sent_long">%1$s sent</string>
+    <string name="widget_meet_today">You meet today</string>
+    <plurals name="widget_days">
+        <item quantity="one">%d day to go</item>
+        <item quantity="other">%d days to go</item>
+    </plurals>
 </resources>

@@ -6,7 +6,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_radii.dart';
 
-final connectivityProvider = StreamProvider<List<ConnectivityResult>>((ref) async* {
+final connectivityProvider =
+    StreamProvider<List<ConnectivityResult>>((ref) async* {
   final connectivity = Connectivity();
   yield await connectivity.checkConnectivity();
   yield* connectivity.onConnectivityChanged;
@@ -17,34 +18,33 @@ class AppOfflineBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(connectivityProvider);
-    final results = async.asData?.value;
-    if (results == null) return const SizedBox.shrink();
-    final offline = results.isEmpty ||
+    final results = ref.watch(connectivityProvider).asData?.value;
+    final offline = results != null &&
         results.every((r) => r == ConnectivityResult.none);
     if (!offline) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.elevated,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Icon(AppIcons.wifiSlash, size: 18, color: AppColors.waiting),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'You’re offline. We’ll catch up when you’re back.',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppColors.textPrimary,
-                      ),
-                ),
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.ink,
+          borderRadius: BorderRadius.circular(AppRadii.control),
+        ),
+        child: Row(
+          children: [
+            Icon(AppIcons.wifiSlash, size: 20, color: AppColors.sun),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'You’re offline. Nothing can be sent until you’re back.',
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(color: AppColors.onTable),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

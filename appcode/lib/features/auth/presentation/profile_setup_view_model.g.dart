@@ -15,15 +15,15 @@ final profileSetupViewModelProvider = ProfileSetupViewModelProvider._();
 final class ProfileSetupViewModelProvider
     extends $NotifierProvider<ProfileSetupViewModel, AsyncValue<void>> {
   ProfileSetupViewModelProvider._()
-      : super(
-          from: null,
-          argument: null,
-          retry: null,
-          name: r'profileSetupViewModelProvider',
-          isAutoDispose: true,
-          dependencies: null,
-          $allTransitiveDependencies: null,
-        );
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'profileSetupViewModelProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$profileSetupViewModelHash();
@@ -50,11 +50,14 @@ abstract class _$ProfileSetupViewModel extends $Notifier<AsyncValue<void>> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<AsyncValue<void>, AsyncValue<void>>;
-    final element = ref.element as $ClassProviderElement<
-        AnyNotifier<AsyncValue<void>, AsyncValue<void>>,
-        AsyncValue<void>,
-        Object?,
-        Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<void>, AsyncValue<void>>,
+              AsyncValue<void>,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

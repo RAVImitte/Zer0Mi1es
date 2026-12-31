@@ -1,14 +1,15 @@
 package com.example.zer0mi1es
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.BitmapFactory
-import android.view.View
-import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import android.os.Build
+import android.os.Bundle
+import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 
+/** The home-screen widget. Runs every half hour, and whenever the app has news. */
 class PartnerWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(
         context: Context,
@@ -16,49 +17,40 @@ class PartnerWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        appWidgetIds.forEach { widgetId ->
-            val views = RemoteViews(context.packageName, R.layout.partner_widget).apply {
-                val pending = HomeWidgetLaunchIntent.getActivity(
-                    context,
-                    MainActivity::class.java,
-                )
-                setOnClickPendingIntent(R.id.widget_root, pending)
+        draw(context, appWidgetManager, appWidgetIds, widgetData)
+        WidgetWorker.refreshIfOld(context, widgetData)
+    }
 
-                val name = widgetData.getString("widget_name", "Partner") ?: "Partner"
-                val mood = widgetData.getString("widget_mood", "") ?: ""
-                val scene = widgetData.getString("widget_scene", "") ?: ""
-                setTextViewText(R.id.widget_name, name)
-                setTextViewText(R.id.widget_mood, mood)
-                setTextViewText(R.id.widget_scene, scene)
-                setViewVisibility(
-                    R.id.widget_mood,
-                    if (mood.isEmpty()) View.GONE else View.VISIBLE,
-                )
-                setInt(
-                    R.id.widget_root,
-                    "setBackgroundResource",
-                    when (scene) {
-                        "Dawn" -> R.drawable.partner_widget_bg_dawn
-                        "Evening", "Dusk" -> R.drawable.partner_widget_bg_dusk
-                        "Night" -> R.drawable.partner_widget_bg_night
-                        else -> R.drawable.partner_widget_bg_day
-                    },
-                )
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        // Newer phones pick the right layout by themselves.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) redraw(context)
+    }
 
-                val imagePath = widgetData.getString("widget_avatar", null)
-                if (!imagePath.isNullOrEmpty()) {
-                    val bitmap = BitmapFactory.decodeFile(imagePath)
-                    if (bitmap != null) {
-                        setImageViewBitmap(R.id.widget_avatar, bitmap)
-                        setViewVisibility(R.id.widget_avatar, View.VISIBLE)
-                    } else {
-                        setViewVisibility(R.id.widget_avatar, View.GONE)
-                    }
-                } else {
-                    setViewVisibility(R.id.widget_avatar, View.GONE)
-                }
+    companion object {
+        fun redraw(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, PartnerWidgetProvider::class.java),
+            )
+            draw(context, manager, ids, HomeWidgetPlugin.getData(context))
+        }
+
+        private fun draw(
+            context: Context,
+            manager: AppWidgetManager,
+            ids: IntArray,
+            data: SharedPreferences,
+        ) {
+            if (ids.isEmpty()) return
+            val views = WidgetViews(context, data)
+            for (id in ids) {
+                manager.updateAppWidget(id, views.build(manager.getAppWidgetOptions(id)))
             }
-            appWidgetManager.updateAppWidget(widgetId, views)
         }
     }
 }

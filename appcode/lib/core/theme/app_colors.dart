@@ -1,20 +1,34 @@
 import 'package:flutter/material.dart';
 
-class AppColors {
-  static const Color primary = Color(0xFFE8A090);
-  static const Color secondary = Color(0xFFE25C7A);
-  static const Color accent = Color(0xFFE0B56A);
+/// Strawberry milk by day, lavender at night. Outlines are plum, never black.
+abstract final class AppColors {
+  /// Behind every screen.
+  static const Color table = Color(0xFFFFD6E3);
+  static const Color tableNight = Color(0xFFD5CBFA);
 
-  static const Color background = Color(0xFF141014);
-  static const Color surface = Color(0xFF231C21);
-  static const Color elevated = Color(0xFF2C242A);
+  /// Cards, sheets and what is written on them.
+  static const Color stock = Color(0xFFFFFBFD);
+  static const Color stockShade = Color(0xFFF8E4ED);
+  static const Color ink = Color(0xFF3B1B3F);
+  static const Color inkSoft = Color(0xFF6B4870);
 
-  static const Color textPrimary = Color(0xFFF6F0E8);
-  static const Color textSecondary = Color(0xFFB5A8A0);
+  /// Text straight on the background.
+  static const Color onTable = ink;
+  static const Color onTableSoft = Color(0xFF633F68);
 
-  static const Color hairline = Color(0x14F6F0E8);
-  static const Color affection = Color(0xFFE25C7A);
-  static const Color danger = Color(0xFFF08080);
-  static const Color waiting = Color(0xFFE0B56A);
-  static const Color success = Color(0xFFE8A090);
+  static const Color red = Color(0xFFD62B5B);
+  static const Color blush = Color(0xFFFF8FB0);
+  static const Color sun = Color(0xFFFFCB45);
+  static const Color sky = Color(0xFF5B9BEA);
+  static const Color leaf = Color(0xFF1F7D55);
+  static const Color mint = Color(0xFFBDE9CB);
+
+  /// The sky behind each person, by their local hour.
+  static const Color dawn = Color(0xFFFFD0BE);
+  static const Color morning = Color(0xFFCBEBFF);
+  static const Color afternoon = Color(0xFFABDDFF);
+  static const Color evening = Color(0xFF7C57AB);
+  static const Color night = Color(0xFF322F69);
+
+  static const Color shadow = Color(0x2E3B1B3F);
 }

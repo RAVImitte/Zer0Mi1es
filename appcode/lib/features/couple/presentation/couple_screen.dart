@@ -7,13 +7,35 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/app_radii.dart';
-import '../../../core/utils/partner_scene.dart';
-import '../../../core/widgets/affection_toast.dart';
-import '../../../core/widgets/app_page.dart';
-import '../../../core/widgets/living_window.dart';
+import '../../../core/utils/names.dart';
+import '../../../core/widgets/card_sheet.dart';
+import '../../../core/widgets/deck_button.dart';
+import '../../../core/widgets/play_card.dart';
+import '../../../core/widgets/table_page.dart';
+import '../data/supabase_couple_repository.dart';
 import 'couple_view_model.dart';
-import '../../couple/data/supabase_couple_repository.dart';
+
+const kPairCodeLength = 6;
+
+String pairingProblem(String raw) {
+  final text = raw.toLowerCase();
+  if (text.contains('already in a couple')) {
+    return 'One of you is already paired with someone.';
+  }
+  if (text.contains('expired')) {
+    return 'That code has expired. Ask for a new one.';
+  }
+  if (text.contains('already been used')) {
+    return 'That code has been used. Ask for a new one.';
+  }
+  if (text.contains('yourself')) {
+    return 'That’s your own code. Your partner enters it on their phone.';
+  }
+  if (text.contains('invalid token')) {
+    return 'No match. Check the six characters.';
+  }
+  return 'Couldn’t pair. Check your connection and try again.';
+}
 
 class CoupleScreen extends ConsumerStatefulWidget {
   const CoupleScreen({super.key});
@@ -23,280 +45,194 @@ class CoupleScreen extends ConsumerStatefulWidget {
 }
 
 class _CoupleScreenState extends ConsumerState<CoupleScreen> {
-  final _chars = List<String>.filled(6, '');
-  final _nodes = List.generate(6, (_) => FocusNode());
-  final _controllers = List.generate(6, (_) => TextEditingController());
+  final _code = TextEditingController();
 
-  static const _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  /// The error belongs to whichever button was pressed last.
+  bool _joining = false;
 
   @override
   void dispose() {
-    for (final n in _nodes) {
-      n.dispose();
-    }
-    for (final c in _controllers) {
-      c.dispose();
-    }
+    _code.dispose();
     super.dispose();
   }
 
-  String get _token => _chars.join();
-
-  void _joinCouple() {
-    final token = _token;
-    if (token.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter all six characters')),
-      );
-      return;
-    }
-    ref.read(coupleViewModelProvider.notifier).joinCouple(token);
+  void _join() {
+    if (_code.text.length != kPairCodeLength) return;
+    _joining = true;
+    FocusScope.of(context).unfocus();
+    ref.read(coupleViewModelProvider.notifier).joinCouple(_code.text);
   }
 
-  String _humanError(String raw) {
-    final lower = raw.toLowerCase();
-    if (lower.contains('expired')) return 'That code expired. Ask them for a new one.';
-    if (lower.contains('used') || lower.contains('already')) {
-      return 'That code is already used.';
-    }
-    if (lower.contains('self') || lower.contains('own')) {
-      return 'You can’t join your own code.';
-    }
-    if (lower.contains('invalid') || lower.contains('not found')) {
-      return 'That code doesn’t match. Check the six characters.';
-    }
-    return 'Couldn’t pair just now. Try again.';
+  void _create() {
+    _joining = false;
+    ref.read(coupleViewModelProvider.notifier).createCouple();
   }
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     final state = ref.watch(coupleViewModelProvider);
     final paired = ref.watch(activeCoupleIdProvider).value != null;
-
-    ref.listen(coupleViewModelProvider, (previous, next) {
-      if (next.errorMessage != null &&
-          previous?.errorMessage != next.errorMessage) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_humanError(next.errorMessage!)),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
+    final partner = firstName(ref.watch(partnerNameProvider).value);
+    ref.listen(activeCoupleIdProvider.select((v) => v.value), (before, now) {
+      if (before != null || now == null) return;
+      HapticFeedback.heavyImpact();
+      ref.invalidate(partnerNameProvider);
+      ref.invalidate(myRoleProvider);
+      context.go(AppRoutes.home);
     });
 
-    ref.listen(activeCoupleIdProvider, (previous, next) {
-      if (previous?.value == null && next.value != null && mounted) {
-        HapticFeedback.mediumImpact();
-        showAffectionToast(context, emoji: '🏡', label: 'You’re in the room');
-        context.go(AppRoutes.home);
-      }
-    });
-
-    if (paired && state.generatedToken == null) {
-      return AppPage(
-        title: 'Partner',
-        body: const Padding(
-          padding: EdgeInsets.all(24),
-          child: Center(
-            child: Text(
-              'You’re paired. This room is just the two of you.',
-              textAlign: TextAlign.center,
-            ),
+    if (paired) {
+      return TablePage(
+        title: 'Your partner',
+        child: PlayCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('You’re paired with $partner', style: text.headlineMedium),
+              const SizedBox(height: 8),
+              Text('This is only for the two of you. Nobody else can join.',
+                  style: text.bodyLarge),
+            ],
           ),
         ),
       );
     }
 
-    return AppPage(
-      title: 'Partner',
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: state.generatedToken == null
-            ? _paths(state)
-            : _waiting(state),
-      ),
-    );
-  }
-
-  Widget _paths(CoupleState state) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Share a code, or join theirs.',
-          style: Theme.of(context).textTheme.bodyMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 28),
-        Text(
-          'I have a code',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Letters and numbers, no I, O, 0, or 1.',
-          style: Theme.of(context).textTheme.labelSmall,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (var i = 0; i < 6; i++)
-              SizedBox(
-                width: 44,
-                child: TextField(
-                  controller: _controllers[i],
-                  focusNode: _nodes[i],
-                  textAlign: TextAlign.center,
-                  maxLength: 1,
-                  textCapitalization: TextCapitalization.characters,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp('[${_alphabet}${_alphabet.toLowerCase()}]'),
-                    ),
-                    UpperCaseTextFormatter(),
+    final error =
+        state.errorMessage == null ? null : pairingProblem(state.errorMessage!);
+    final token = state.generatedToken;
+    return TablePage(
+      title: 'Pair with your partner',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PlayCard(
+            angle: -0.012,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(token == null ? 'Your half' : 'Your code',
+                    style: text.headlineMedium),
+                const SizedBox(height: 6),
+                if (token == null) ...[
+                  Text('Make a code and send it to your partner.',
+                      style:
+                          text.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+                  const SizedBox(height: 16),
+                  if (error != null && !_joining) ...[
+                    Text(error,
+                        style:
+                            text.labelMedium?.copyWith(color: AppColors.red)),
+                    const SizedBox(height: 10),
                   ],
-                  decoration: const InputDecoration(
-                    counterText: '',
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+                  DeckButton(
+                    label: 'Make a code',
+                    busy: state.isLoading && !_joining,
+                    onPressed: state.isLoading ? null : _create,
                   ),
-                  onChanged: (v) {
-                    _chars[i] = v;
-                    if (v.isNotEmpty && i < 5) {
-                      _nodes[i + 1].requestFocus();
-                    }
-                    setState(() {});
-                  },
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        ElevatedButton(
-          onPressed: state.isLoading ? null : _joinCouple,
-          child: state.isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    color: Color(0xFF2A1614),
-                    strokeWidth: 2,
-                  ),
-                )
-              : const Text('Join'),
-        ),
-        const SizedBox(height: 32),
-        OutlinedButton(
-          onPressed: state.isLoading
-              ? null
-              : () =>
-                  ref.read(coupleViewModelProvider.notifier).createCouple(),
-          child: const Text('Create our room'),
-        ),
-      ],
-    );
-  }
-
-  Widget _waiting(CoupleState state) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Share this code with them',
-          style: Theme.of(context).textTheme.bodyMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.hairline),
-          ),
-          child: Column(
-            children: [
-              Text(
-                state.generatedToken!,
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      letterSpacing: 8,
-                      color: AppColors.primary,
+                ] else ...[
+                  Semantics(
+                    label: token.split('').join(' '),
+                    excludeSemantics: true,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        token,
+                        style: text.displaySmall?.copyWith(
+                          fontSize: 60,
+                          letterSpacing: 5,
+                          color: AppColors.red,
+                        ),
+                      ),
                     ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Expires in 24 hours',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: 'Copy',
-                    icon: Icon(AppIcons.copy, color: AppColors.secondary),
-                    onPressed: () {
-                      Clipboard.setData(
-                          ClipboardData(text: state.generatedToken!));
-                      HapticFeedback.lightImpact();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Copied')),
-                      );
-                    },
                   ),
-                  IconButton(
-                    tooltip: 'Share',
-                    icon: Icon(AppIcons.share, color: AppColors.primary),
-                    onPressed: () {
-                      Share.share(
-                        'Join me in Zero Miles. Code: ${state.generatedToken}',
-                      );
-                    },
+                  const SizedBox(height: 6),
+                  Text(
+                    'Your partner enters this on their phone. Zero Miles opens '
+                    'as soon as they do.',
+                    style: text.bodyLarge?.copyWith(color: AppColors.inkSoft),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      ref
-                          .read(coupleViewModelProvider.notifier)
-                          .cancelCreateCouple();
+                  const SizedBox(height: 16),
+                  DeckButton(
+                    label: 'Share code',
+                    icon: AppIcons.share,
+                    onPressed: () => Share.share(
+                        'Join me on Zero Miles. Our pairing code is $token.'),
+                  ),
+                  const SizedBox(height: 10),
+                  DeckButton(
+                    label: 'Copy code',
+                    icon: AppIcons.copy,
+                    kind: DeckButtonKind.onStock,
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: token));
+                      if (context.mounted) notify(context, 'Code copied.');
                     },
-                    child: const Text('Cancel'),
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 24),
-        Expanded(
-          child: LivingWindow(
-            scene: PartnerScene.night,
-            unpaired: true,
-            child: const SizedBox.shrink(),
+          const SizedBox(height: 22),
+          PlayCard(
+            angle: 0.01,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Their half', style: text.headlineMedium),
+                const SizedBox(height: 6),
+                Text('Got a code from them? Enter it here.',
+                    style: text.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _code,
+                  textAlign: TextAlign.center,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [PairCodeFormatter()],
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _join(),
+                  style: text.displaySmall
+                      ?.copyWith(fontSize: 34, letterSpacing: 6),
+                  decoration: InputDecoration(
+                    labelText: 'Six-character code',
+                    errorText: _joining ? error : null,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                DeckButton(
+                  label: 'Join the halves',
+                  busy: state.isLoading && _joining,
+                  onPressed:
+                      _code.text.length == kPairCodeLength && !state.isLoading
+                          ? _join
+                          : null,
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Waiting for them to join…',
-          style: Theme.of(context).textTheme.bodyMedium,
-          textAlign: TextAlign.center,
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-class UpperCaseTextFormatter extends TextInputFormatter {
+/// Uppercase letters and digits only, so a pasted "ab3 9kq" still works.
+class PairCodeFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    return newValue.copyWith(text: newValue.text.toUpperCase());
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    var clean =
+        newValue.text.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    if (clean.length > kPairCodeLength) {
+      clean = clean.substring(0, kPairCodeLength);
+    }
+    return TextEditingValue(
+      text: clean,
+      selection: TextSelection.collapsed(offset: clean.length),
+    );
   }
 }

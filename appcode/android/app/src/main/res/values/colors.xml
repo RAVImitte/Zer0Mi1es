@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_background">#FF141014</color>
-    <color name="widget_text">#FFF6F0E8</color>
-    <color name="widget_muted">#FFB5A8A0</color>
+    <color name="table">#FFFFD6E3</color>
+    <color name="widget_ink">#FF3B1B3F</color>
+    <color name="widget_stock">#FFFFFBFD</color>
+    <color name="widget_red">#FFD62B5B</color>
+    <color name="widget_sun">#FFFFCB45</color>
+    <color name="widget_mint">#FFBDE9CB</color>
+    <color name="widget_dawn">#FFFFD0BE</color>
+    <color name="widget_morning">#FFCBEBFF</color>
+    <color name="widget_afternoon">#FFABDDFF</color>
+    <color name="widget_evening">#FF7C57AB</color>
+    <color name="widget_night">#FF322F69</color>
 </resources>

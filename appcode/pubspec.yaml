@@ -4,7 +4,7 @@ publish_to: 'none'
 version: 3.0.0+3
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.8.0 <4.0.0'
 
 dependencies:
   flutter:
@@ -20,10 +20,8 @@ dependencies:
   flutter_local_notifications: ^22.3.0
   gal: ^2.3.3
   path_provider: ^2.1.6
-  flutter_animate: ^4.5.2
   shared_preferences: ^2.5.5
   flutter_colorpicker: ^1.1.0
-  emoji_picker_flutter: ^4.5.3
   flutter_timezone: ^4.1.1
   timezone: ^0.11.0
   record: ^6.0.0
@@ -39,33 +37,15 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   riverpod_generator: ^4.0.8
   build_runner: ^2.4.7
-  flutter_launcher_icons: ^0.13.1
-
-flutter_launcher_icons:
-  android: "launcher_icon"
-  ios: true
-  image_path: "assets/icon.jpg"
-  remove_alpha_ios: true
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/icon.jpg
-    - assets/scenes/
   fonts:
-    - family: Inter
+    - family: Gabarito
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Inter-Medium.ttf
+        - asset: assets/fonts/Gabarito-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/Gabarito-Bold.ttf
           weight: 700
-    - family: Fraunces
-      fonts:
-        - asset: assets/fonts/Fraunces-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Fraunces-Bold.ttf
-          weight: 700
+        - asset: assets/fonts/Gabarito-Black.ttf
+          weight: 900

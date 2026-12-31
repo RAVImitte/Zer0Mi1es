@@ -17,4 +17,7 @@ abstract class ConnectionRepository {
   Stream<LoveDropMessage> watchLoveDrops(String coupleId);
 
   Future<List<LatestLoveNote>> fetchLatestNotes(String coupleId);
+
+  /// Partner's drops after [since], oldest first.
+  Future<List<AwayDrop>> fetchDropsSince(String coupleId, DateTime since);
 }

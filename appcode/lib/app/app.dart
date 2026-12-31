@@ -11,8 +11,8 @@ class Zer0Mi1esApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'Zer0Mi1es',
-      theme: AppTheme.darkTheme,
+      title: 'Zero Miles',
+      theme: AppTheme.theme,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
     );

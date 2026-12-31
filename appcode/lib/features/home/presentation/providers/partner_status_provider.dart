@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/supabase/supabase_providers.dart';
+import '../../../auth/data/supabase_auth_repository.dart';
 import '../../../couple/data/supabase_couple_repository.dart';
 
 const _talkTypes = {'text', 'call', 'video_call'};
@@ -77,9 +78,18 @@ class DismissedTalkIds extends Notifier<Set<String>> {
 final dismissedTalkIdsProvider =
     NotifierProvider<DismissedTalkIds, Set<String>>(DismissedTalkIds.new);
 
+/// Nobody sleeps longer than this. After it, a forgotten good morning no
+/// longer shows someone as asleep.
+const kSleepLasts = Duration(hours: 10);
+
+bool stillAsleep(String? signal, DateTime? at, DateTime now) =>
+    signal == 'goodNight' &&
+    at != null &&
+    now.toUtc().difference(at.toUtc()) < kSleepLasts;
+
 final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
   final client = ref.watch(supabaseClientProvider);
-  final uid = client.auth.currentUser?.id;
+  final uid = ref.watch(currentUserIdProvider);
   final coupleId = ref.watch(activeCoupleIdProvider.select((v) => v.value));
 
   if (uid == null || coupleId == null) {
@@ -200,12 +210,16 @@ final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
           final type = row['signal_type'] as String?;
           if (type != 'goodNight' && type != 'goodMorning') continue;
           final sender = row['user_id']?.toString();
+          final asleep = stillAsleep(
+              type,
+              DateTime.tryParse(row['created_at'] as String? ?? ''),
+              DateTime.now());
           if (!seenMeSleep && sender == me) {
-            iAmAsleep = type == 'goodNight';
+            iAmAsleep = asleep;
             seenMeSleep = true;
           }
           if (!seenPartnerSleep && partnerId != null && sender == partnerId) {
-            partnerAsleep = type == 'goodNight';
+            partnerAsleep = asleep;
             seenPartnerSleep = true;
           }
           if (seenMeSleep && seenPartnerSleep) return;
@@ -216,7 +230,7 @@ final partnerStatusProvider = StreamProvider<PartnerStatus>((ref) {
       if (!seenMeSleep || !seenPartnerSleep) {
         final sleepRows = await client
             .from('connection_signals')
-            .select('user_id, signal_type')
+            .select('user_id, signal_type, created_at')
             .eq('couple_id', coupleId)
             .inFilter('signal_type', ['goodNight', 'goodMorning'])
             .order('created_at', ascending: false)

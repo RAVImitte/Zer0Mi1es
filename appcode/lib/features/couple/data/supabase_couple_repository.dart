@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/supabase/supabase_providers.dart';
+import '../../auth/data/supabase_auth_repository.dart';
 import '../domain/couple_repository.dart';
 
 part 'supabase_couple_repository.g.dart';
@@ -63,11 +64,13 @@ CoupleRepository coupleRepository(Ref ref) {
 
 @riverpod
 Stream<String?> activeCoupleId(Ref ref) {
+  ref.watch(currentUserIdProvider);
   return ref.watch(coupleRepositoryProvider).activeCoupleId;
 }
 
 @riverpod
 Future<String?> partnerName(Ref ref) async {
+  ref.watch(currentUserIdProvider);
   final prefs = await SharedPreferences.getInstance();
   final cachedName = prefs.getString(CacheKeys.partnerName);
 
@@ -125,6 +128,7 @@ Future<String?> partnerRole(Ref ref) async {
 
 @riverpod
 Future<String?> myRole(Ref ref) async {
+  ref.watch(currentUserIdProvider);
   final prefs = await SharedPreferences.getInstance();
   final cached = prefs.getString(CacheKeys.myRole);
   if (cached != null) {
