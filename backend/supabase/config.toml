@@ -23,6 +23,10 @@ max_rows = 1000
 # auto_expose_new_tables = true
 
 [functions.push-notification]
+verify_jwt = true
+
+# Called by the database, with a secret of its own instead of a sign-in.
+[functions.push-reminders]
 verify_jwt = false
 
 [api.tls]
