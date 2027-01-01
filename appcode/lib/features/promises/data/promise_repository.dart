@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/notifications/push_dispatcher.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../../connection/data/supabase_connection_repository.dart';
 import '../../connection/domain/connection_repository.dart';
@@ -49,10 +50,12 @@ final promisesProvider = FutureProvider.autoDispose<List<Promise>>((ref) async {
 });
 
 class PromiseRepository {
-  PromiseRepository(this._client, this._connection);
+  PromiseRepository(this._client, this._connection)
+      : _push = PushDispatcher(_client);
 
   final SupabaseClient _client;
   final ConnectionRepository _connection;
+  final PushDispatcher _push;
 
   String get _uid =>
       _client.auth.currentUser?.id ?? (throw StateError('Not signed in'));
@@ -93,6 +96,7 @@ class PromiseRepository {
         .select('id')
         .maybeSingle();
     if (row == null) throw StateError('Promise was not updated');
+    await _push.notify('promises');
   }
 
   Future<void> takeBack(String id) async {

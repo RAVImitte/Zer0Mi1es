@@ -45,13 +45,10 @@ class Person {
 
 @immutable
 class People {
-  const People({this.me, this.partner, this.keepsHours = true});
+  const People({this.me, this.partner});
 
   final Person? me;
   final Person? partner;
-
-  /// False when this database cannot save anyone's hours yet.
-  final bool keepsHours;
 }
 
 class PeopleRepository {
@@ -75,20 +72,10 @@ class PeopleRepository {
       }
     }
     final ids = [uid, ?partnerId];
-    // An older database does not have the later columns yet.
-    var columns = 'id, display_name, timezone, figure, day_hours';
-    late List<Map<String, dynamic>> rows;
-    while (true) {
-      try {
-        rows =
-            await _client.from('profiles').select(columns).inFilter('id', ids);
-        break;
-      } on PostgrestException catch (e) {
-        final last = columns.lastIndexOf(', ');
-        if (e.code != '42703' || columns.endsWith('timezone')) rethrow;
-        columns = columns.substring(0, last);
-      }
-    }
+    final rows = await _client
+        .from('profiles')
+        .select('id, display_name, timezone, figure, day_hours')
+        .inFilter('id', ids);
     Person? find(String? id) {
       for (final row in rows) {
         if (row['id'] == id) return Person.fromRow(row);
@@ -96,11 +83,7 @@ class PeopleRepository {
       return null;
     }
 
-    return People(
-      me: find(uid),
-      partner: find(partnerId),
-      keepsHours: columns.endsWith('day_hours'),
-    );
+    return People(me: find(uid), partner: find(partnerId));
   }
 
   Future<void> saveFigure(Figure figure) async {

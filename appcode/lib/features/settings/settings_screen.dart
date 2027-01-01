@@ -9,6 +9,7 @@ import 'package:home_widget/home_widget.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
+import '../../core/utils/phone_settings.dart';
 import '../../core/widgets/card_sheet.dart';
 import '../../core/widgets/deck_button.dart';
 import '../../core/widgets/play_card.dart';
@@ -20,7 +21,6 @@ import '../couple/data/supabase_couple_repository.dart';
 import '../home/presentation/home_screen.dart';
 import '../home_widget/widget_snapshot.dart';
 import '../people/data/people.dart';
-import '../voice_drop/presentation/voice_screen.dart' show openPhoneSettings;
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -56,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
     final partner = ref.watch(partnerNameProvider).value;
     final people = ref.watch(peopleProvider).value;
     final me = people?.me?.name;
-    final hours = paired && (people?.keepsHours ?? false);
+    final hours = paired && people != null;
     final account = ref.watch(authViewModelProvider);
     ref.listen(authViewModelProvider, (before, next) {
       if (next.hasError && !next.isLoading) {
@@ -114,7 +114,7 @@ class SettingsScreen extends ConsumerWidget {
                 StockRow(
                   icon: AppIcons.bell,
                   label: 'Notifications',
-                  detail: 'Opens your phone’s settings',
+                  detail: 'Choose which ones make a sound',
                   onTap: () async {
                     final opened = await openPhoneSettings();
                     if (!opened && context.mounted) {

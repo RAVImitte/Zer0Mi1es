@@ -42,7 +42,7 @@ final class ProfileSetupViewModelProvider
 }
 
 String _$profileSetupViewModelHash() =>
-    r'6cfe8f95066e16ffefd5912a2849b2f49b2cb68c';
+    r'eecc126cfe3737101f34040053d4a8940ba0663d';
 
 abstract class _$ProfileSetupViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();

@@ -12,14 +12,6 @@ PartnerScene sceneForHour(int hour) {
   return PartnerScene.night;
 }
 
-String sceneLabel(PartnerScene scene) => switch (scene) {
-      PartnerScene.dawn => 'Dawn',
-      PartnerScene.morning => 'Morning',
-      PartnerScene.afternoon => 'Afternoon',
-      PartnerScene.evening => 'Evening',
-      PartnerScene.night => 'Night',
-    };
-
 /// The flat light printed behind a person at that hour.
 Color sceneLight(PartnerScene scene) => switch (scene) {
       PartnerScene.dawn => AppColors.dawn,

@@ -64,17 +64,6 @@ class SupabaseQuestionRepository implements QuestionRepository {
               params: {'connection_id': connectionId},
             )
             as bool;
-    var partnerHasGuessed = false;
-    try {
-      partnerHasGuessed =
-          await _client.rpc(
-                'has_partner_guessed',
-                params: {'connection_id': connectionId},
-              )
-              as bool;
-    } catch (_) {
-      // Guessing is optional. It must not hide the question.
-    }
 
     final QuestionStatus status;
     if (myAnswer != null && myAnswer.isNotEmpty && partnerHasAnswered) {
@@ -95,7 +84,6 @@ class SupabaseQuestionRepository implements QuestionRepository {
       myGuess: myGuess,
       partnerGuess: partnerGuess,
       partnerHasAnswered: partnerHasAnswered,
-      partnerHasGuessedRpc: partnerHasGuessed,
     );
   }
 
@@ -204,10 +192,7 @@ class SupabaseQuestionRepository implements QuestionRepository {
       });
     }
 
-    await _push.notify(
-      table: 'daily_answers',
-      record: {'couple_id': coupleId, 'user_id': uid},
-    );
+    await _push.notify('daily_answers');
   }
 
   @override

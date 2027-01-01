@@ -63,14 +63,7 @@ class SupabaseConnectionRepository implements ConnectionRepository {
       }
     }
 
-    await _push.notify(table: 'love_drops', record: {
-      'couple_id': coupleId,
-      'sender_id': uid,
-      'user_id': uid,
-      'type': type,
-      if (note != null && note.isNotEmpty) 'message': note,
-      if (emoji != null && emoji.isNotEmpty) 'emoji': emoji,
-    });
+    await _push.notify('love_drops', type: type);
   }
 
   @override
@@ -102,12 +95,9 @@ class SupabaseConnectionRepository implements ConnectionRepository {
             .toIso8601String(),
     });
 
-    await _push.notify(table: 'connection_signals', record: {
-      'couple_id': coupleId,
-      'sender_id': uid,
-      'user_id': uid,
-      'type': signalType,
-    });
+    // Home and the widget show that they are awake. No need to ring for it.
+    if (signalType == 'goodMorning') return;
+    await _push.notify('connection_signals', type: signalType);
   }
 
   @override
@@ -145,12 +135,7 @@ class SupabaseConnectionRepository implements ConnectionRepository {
       'status': status,
       'by': uid,
     });
-    await _push.notify(table: 'connection_signals', record: {
-      'couple_id': coupleId,
-      'user_id': uid,
-      'status': status,
-      'signal_type': row['signal_type'],
-    });
+    await _push.notify('connection_signals', status: status);
   }
 
   @override

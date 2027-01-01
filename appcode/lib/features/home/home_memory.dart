@@ -89,7 +89,6 @@ class HomeMemory {
         'day': day,
         'me': _personOut(people.me),
         'partner': _personOut(people.partner),
-        'keeps_hours': people.keepsHours,
         'moods': {
           'mine': status.myMood,
           'mine_at': status.myMoodAt?.toIso8601String(),
@@ -156,7 +155,6 @@ class HomeMemory {
         people: People(
           me: _personIn(map['me']),
           partner: _personIn(map['partner']),
-          keepsHours: map['keeps_hours'] == true,
         ),
         status: PartnerStatus(
           myMood: moods['mine'] as String?,

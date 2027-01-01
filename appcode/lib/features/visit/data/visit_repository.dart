@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/supabase/missing.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../../../core/time/clock_provider.dart';
 import '../../../core/utils/iso_date.dart';
@@ -59,18 +58,11 @@ class VisitRepository {
   final SupabaseClient _client;
 
   Future<VisitPlan?> load(String coupleId) async {
-    Future<Map<String, dynamic>?> read(String columns) => _client
+    final row = await _client
         .from('visits')
-        .select(columns)
+        .select('visit_date, ask_after')
         .eq('couple_id', coupleId)
         .maybeSingle();
-    Map<String, dynamic>? row;
-    try {
-      row = await read('visit_date, ask_after');
-    } on PostgrestException catch (e) {
-      if (!isMissing(e)) rethrow;
-      row = await read('visit_date');
-    }
     final day = DateTime.tryParse('${row?['visit_date'] ?? ''}');
     if (day == null) return null;
     return (day: day, askAfter: DateTime.tryParse('${row?['ask_after'] ?? ''}'));
@@ -90,19 +82,14 @@ class VisitRepository {
   Future<void> save(String coupleId, DateTime day) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw StateError('Not signed in');
-    final row = {
+    await _client.from('visits').upsert({
       'couple_id': coupleId,
       'visit_date': isoDate(day),
+      // A new visit starts afresh, however long the last one went on.
+      'ask_after': null,
       'updated_by': uid,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-    };
-    try {
-      // A new visit starts afresh, however long the last one went on.
-      await _client.from('visits').upsert({...row, 'ask_after': null});
-    } on PostgrestException catch (e) {
-      if (!isMissing(e)) rethrow;
-      await _client.from('visits').upsert(row);
-    }
+    });
   }
 
   Future<void> clear(String coupleId) =>

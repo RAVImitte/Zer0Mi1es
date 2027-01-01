@@ -15,6 +15,7 @@ abstract final class CacheKeys {
   static const stickersSeen = 'stickers_seen';
   static const celebrated = 'celebrated_matches';
   static const home = 'home_memory';
+  static const pushToken = 'push_token';
   static const howSeen = 'home_guide_v4';
   static String loveNotes(String coupleId) => 'love_notes_$coupleId';
   static String dropsSeen(String coupleId) => 'drops_seen_$coupleId';
@@ -33,15 +34,11 @@ abstract final class CacheKeys {
         stickersSeen,
         celebrated,
         home,
+        pushToken,
       }.contains(key) ||
       key.startsWith('love_notes_') ||
       key.startsWith('drops_seen_') ||
       key.startsWith('nudge_');
-}
-
-abstract final class NotificationConstants {
-  static const channelId = 'zer0mi1es_channel';
-  static const channelName = 'Zer0Mi1es Notifications';
 }
 
 abstract final class CoupleRole {

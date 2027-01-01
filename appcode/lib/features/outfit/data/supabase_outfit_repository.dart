@@ -1,9 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/notifications/push_dispatcher.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../../../core/utils/iso_date.dart';
 import '../../figure/domain/figure.dart';
@@ -14,10 +12,9 @@ final outfitRepositoryProvider = Provider<OutfitRepository>((ref) {
 });
 
 class SupabaseOutfitRepository implements OutfitRepository {
-  SupabaseOutfitRepository(this._client) : _push = PushDispatcher(_client);
+  SupabaseOutfitRepository(this._client);
 
   final SupabaseClient _client;
-  final PushDispatcher _push;
 
   @override
   Future<void> saveOutfit(String coupleId, Clothes clothes) async {
@@ -25,32 +22,15 @@ class SupabaseOutfitRepository implements OutfitRepository {
     if (uid == null) return;
 
     final today = sharedDay();
-    final row = {
+    await _client.from('daily_outfits').upsert({
       'couple_id': coupleId,
       'user_id': uid,
       'date': today,
       'top_color': _hex(clothes.top),
       'bottom_color': _hex(clothes.bottom),
-    };
-    const key = 'couple_id, user_id, date';
-    try {
-      await _client.from('daily_outfits').upsert({
-        ...row,
-        'top_kind': clothes.topKind.name,
-        'bottom_kind': clothes.bottomKind.name,
-      }, onConflict: key);
-    } on PostgrestException catch (e) {
-      // PGRST204: this database does not have migration 33 yet. The colours
-      // still save.
-      if (e.code != 'PGRST204') rethrow;
-      debugPrint('outfit shapes not saved: ${e.message}');
-      await _client.from('daily_outfits').upsert(row, onConflict: key);
-    }
-
-    await _push.notify(table: 'daily_outfits', record: {
-      'couple_id': coupleId,
-      'user_id': uid,
-    });
+      'top_kind': clothes.topKind.name,
+      'bottom_kind': clothes.bottomKind.name,
+    }, onConflict: 'couple_id, user_id, date');
   }
 
   static String _hex(Color color) =>

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/notifications/this_device.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../../figure/domain/figure.dart';
 import '../../home/card_photos.dart';
@@ -51,16 +52,10 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid != null) {
-      // Otherwise this phone keeps receiving the couple's notifications.
-      try {
-        await _client
-            .from('profiles')
-            .update({'fcm_token': null}).eq('id', uid);
-      } catch (e) {
-        debugPrint('clearing the notification token failed: $e');
-      }
+    try {
+      await forgetThisDevice(_client);
+    } catch (e) {
+      debugPrint('this phone may still get notifications: $e');
     }
     await _client.auth.signOut();
     final prefs = await SharedPreferences.getInstance();

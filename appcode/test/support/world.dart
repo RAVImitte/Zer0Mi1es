@@ -120,7 +120,6 @@ List<Override> world({
   DayHours? myHours,
   DayHours? theirHours,
   String? theirZone,
-  bool keepsHours = true,
   BothDays? bothDays,
 }) =>
     [
@@ -148,7 +147,6 @@ List<Override> world({
                 figure: mira,
                 timezone: theirZone,
                 hours: theirHours),
-            keepsHours: keepsHours,
           )),
       cardBackProvider.overrideWith((ref) => back),
       dailyQuestionStateProvider

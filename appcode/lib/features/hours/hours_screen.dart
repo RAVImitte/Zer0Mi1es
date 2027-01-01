@@ -215,7 +215,7 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
               style: text.bodyMedium?.copyWith(color: AppColors.onTableSoft),
             ),
           ],
-          if (people?.keepsHours ?? false) ...[
+          if (people != null) ...[
             const SizedBox(height: 16),
             PlayCard(
               padding: EdgeInsets.zero,

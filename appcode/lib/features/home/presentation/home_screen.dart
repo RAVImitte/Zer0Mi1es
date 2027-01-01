@@ -112,6 +112,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   bool _awayWhileAsleep = false;
 
   StreamSubscription<Uri?>? _widgetTaps;
+  StreamSubscription<String>? _noticeTaps;
 
   /// The tap that started the app counts once, however often Home is rebuilt.
   static bool _openedFromWidget = false;
@@ -132,6 +133,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _sleepTimer?.cancel();
     _comfortTimer?.cancel();
     _widgetTaps?.cancel();
+    _noticeTaps?.cancel();
     cancelHomeWidget();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -164,8 +166,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Future<void> _start() async {
-    unawaited(_quietly('notifications',
-        () => ref.read(pushNotificationServiceProvider).initialize()));
+    unawaited(_quietly('notifications', _listenToNotifications));
     unawaited(_quietly('time zone', () async {
       final zone = await FlutterTimezone.getLocalTimezone();
       if (mounted) await ref.read(authRepositoryProvider).syncTimezone(zone);
@@ -187,6 +188,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
+  Future<void> _listenToNotifications() async {
+    final push = ref.read(pushNotificationServiceProvider);
+    push.homeInFront =
+        () => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+    _noticeTaps = push.taps.listen(_goTo);
+    final opened = await push.start();
+    await push.clearAll();
+    if (opened != null) unawaited(_quietly('notification', () => _goTo(opened)));
+    // Last, because the first time it waits for an answer.
+    await push.register();
+  }
+
   Future<void> _listenToWidget() async {
     if (!Platform.isAndroid) return;
     _widgetTaps = HomeWidget.widgetClicked.listen(_openFromWidget);
@@ -202,13 +215,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (!const {'question', 'photo', 'visit', 'me', 'partner'}.contains(what)) {
       return;
     }
+    await _goTo(what);
+  }
+
+  /// From outside the app: the widget, or a notification.
+  Future<void> _goTo(String what) async {
     await ref
         .read(activeCoupleIdProvider.future)
         .timeout(const Duration(seconds: 8));
     if (!mounted) return;
     // Whatever was open before closes, so Back always leads Home.
     Navigator.of(context).popUntil((route) => route.isFirst);
-    await _open(what);
+    if (what != 'home') await _open(what);
   }
 
   Future<void> _checkAway() async {
@@ -234,6 +252,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _leftAt = null;
       ref.read(cardMoodProvider.notifier).refreshNotes();
       _checkAway();
+      unawaited(_quietly('notifications',
+          () => ref.read(pushNotificationServiceProvider).clearAll()));
     }
   }
 

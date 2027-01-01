@@ -12,6 +12,7 @@ import 'package:zer0mi1es/features/connection/domain/connection_repository.dart'
 import 'package:zer0mi1es/features/connection/domain/love_drop_message.dart';
 import 'package:zer0mi1es/features/home/presentation/home_screen.dart';
 import 'package:zer0mi1es/features/home/presentation/providers/partner_status_provider.dart';
+import 'package:zer0mi1es/features/notifications/data/push_notification_service.dart';
 import 'package:zer0mi1es/features/figure/domain/figure.dart';
 import 'package:zer0mi1es/features/home/presentation/widgets/couple_stage.dart';
 import 'package:zer0mi1es/features/together/touch_provider.dart';
@@ -47,6 +48,33 @@ class FakeServer implements ConnectionRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Notifications as the phone would report them.
+class FakePush implements PushNotificationService {
+  FakePush({this.opener});
+
+  final String? opener;
+  final tapped = StreamController<String>.broadcast();
+  int cleared = 0;
+
+  @override
+  bool Function() homeInFront = () => false;
+
+  @override
+  Stream<String> get taps => tapped.stream;
+
+  @override
+  Future<String?> start() async => opener;
+
+  @override
+  Future<void> register() async {}
+
+  @override
+  Future<void> clearAll() async => cleared++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class FakeTouch extends TouchNotifier {
   @override
   TouchState build() => const TouchState();
@@ -66,6 +94,7 @@ void main() {
     String? theirs = 'Happy',
     bool guideSeen = true,
     Stream<PartnerStatus>? status,
+    FakePush? push,
   }) async {
     final server = FakeServer()..left = left;
     addTearDown(server.live.close);
@@ -74,6 +103,7 @@ void main() {
       supabaseClientProvider.overrideWithValue(FakeClient()),
       connectionRepositoryProvider.overrideWithValue(server),
       touchProvider.overrideWith(FakeTouch.new),
+      pushNotificationServiceProvider.overrideWithValue(push ?? FakePush()),
       partnerStatusProvider.overrideWith((ref) =>
           status ?? Stream.value(PartnerStatus(mood: theirs, myMood: mine))),
     ];
@@ -90,6 +120,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   }
+
+  testWidgets('a tapped notification opens what it is about', (tester) async {
+    final push = FakePush(opener: 'partner');
+    await open(tester, push: push);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Feeling happy'), findsOneWidget);
+    expect(push.cleared, 1);
+    await close(tester);
+  });
+
+  testWidgets('a tap while another page is open leads back Home',
+      (tester) async {
+    final push = FakePush();
+    await open(tester, push: push);
+    expect(push.homeInFront(), isTrue);
+    final home = tester.element(find.byType(HomeScreen));
+    unawaited(showDialog<void>(
+        context: home, builder: (_) => const Text('Another page')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Another page'), findsOneWidget);
+    expect(push.homeInFront(), isFalse);
+    push.tapped.add('home');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Another page'), findsNothing);
+    expect(push.homeInFront(), isTrue);
+    await close(tester);
+    expect(push.tapped.hasListener, isFalse);
+  });
 
   testWidgets('a voice note comes up once, then waits in the box',
       (tester) async {

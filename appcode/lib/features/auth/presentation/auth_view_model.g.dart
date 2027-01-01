@@ -41,7 +41,7 @@ final class AuthViewModelProvider
   }
 }
 
-String _$authViewModelHash() => r'742107a37c93c5e903fe52a71f897dc30dc7d867';
+String _$authViewModelHash() => r'c815b3d319efebde2735b8c470eef82bb9087c30';
 
 abstract class _$AuthViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();

@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/notifications/push_dispatcher.dart';
-import '../../../core/supabase/missing.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../domain/voice_drop.dart';
 
@@ -35,11 +34,7 @@ class VoiceDropRepository {
       'storage_path': path,
       'duration_ms': durationMs,
     });
-    await _push.notify(table: 'voice_drops', record: {
-      'couple_id': coupleId,
-      'user_id': uid,
-      'sender_id': uid,
-    });
+    await _push.notify('voice_drops');
   }
 
   Future<String> signedUrl(String path) {
@@ -47,20 +42,15 @@ class VoiceDropRepository {
   }
 
   Future<List<VoiceDrop>> _starred(String coupleId, String uid) async {
-    try {
-      final rows = await _client
-          .from('voice_drops')
-          .select()
-          .eq('couple_id', coupleId)
-          .neq('sender_id', uid)
-          .not('kept_at', 'is', null)
-          .order('created_at', ascending: false)
-          .limit(200);
-      return [for (final row in rows) VoiceDrop.fromMap(row)];
-    } on PostgrestException catch (e) {
-      if (isMissing(e)) return const [];
-      rethrow;
-    }
+    final rows = await _client
+        .from('voice_drops')
+        .select()
+        .eq('couple_id', coupleId)
+        .neq('sender_id', uid)
+        .not('kept_at', 'is', null)
+        .order('created_at', ascending: false)
+        .limit(200);
+    return [for (final row in rows) VoiceDrop.fromMap(row)];
   }
 
   /// Taking the star off one that is older than a day lets it go for good.

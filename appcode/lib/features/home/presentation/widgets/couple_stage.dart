@@ -172,10 +172,10 @@ class CoupleStageState extends State<CoupleStage>
   }
 
   @override
-  void didUpdateWidget(CoupleStage old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(CoupleStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
     if (!_moves) _showTouch();
-    final before = old.pet, now = widget.pet;
+    final before = oldWidget.pet, now = widget.pet;
     if (before != null && now != null && now.bowl > before.bowl) {
       _fedAt = _now;
     }

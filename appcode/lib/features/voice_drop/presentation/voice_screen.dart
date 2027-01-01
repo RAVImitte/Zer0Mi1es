@@ -3,19 +3,18 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/utils/names.dart';
+import '../../../core/utils/phone_settings.dart';
 import '../../../core/widgets/card_sheet.dart';
 import '../../../core/widgets/deck_button.dart';
 import '../../../core/widgets/play_card.dart';
@@ -27,19 +26,6 @@ import 'providers/voice_providers.dart';
 import 'voice_player.dart';
 
 const _limit = Duration(seconds: 15);
-
-/// Opens this app's page in the phone's settings.
-Future<bool> openPhoneSettings() async {
-  try {
-    if (Platform.isIOS) return await launchUrl(Uri.parse('app-settings:'));
-    return await FlutterLocalNotificationsPlugin()
-            .openAppNotificationSettings() ??
-        false;
-  } catch (e) {
-    debugPrint('settings did not open: $e');
-    return false;
-  }
-}
 
 class VoiceScreen extends ConsumerWidget {
   const VoiceScreen({super.key});

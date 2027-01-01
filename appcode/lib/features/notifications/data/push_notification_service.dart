@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/notifications/this_device.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../../home_widget/widget_snapshot.dart';
+import '../notice.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -26,75 +29,122 @@ class PushNotificationService {
   PushNotificationService(this._supabase);
 
   final SupabaseClient _supabase;
-  final FirebaseMessaging _fcm = FirebaseMessaging.instance;
-  final FlutterLocalNotificationsPlugin _localNotifications =
-      FlutterLocalNotificationsPlugin();
+  final _fcm = FirebaseMessaging.instance;
+  final _local = FlutterLocalNotificationsPlugin();
+  final _taps = StreamController<String>.broadcast();
+  bool _started = false;
 
-  Future<void> initialize() async {
+  /// Where each notification tapped from now on leads.
+  Stream<String> get taps => _taps.stream;
+
+  /// Whether Home is what they are looking at right now.
+  bool Function() homeInFront = () => false;
+
+  /// Safe to call each time Home opens. Returns where the notification that
+  /// started the app leads, the first time only.
+  Future<String?> start() async {
+    if (_started) return null;
+    _started = true;
     try {
-      const androidSettings =
-          AndroidInitializationSettings('@drawable/ic_heart');
-      const initSettings = InitializationSettings(android: androidSettings);
-      await _localNotifications.initialize(settings: initSettings);
+      await _prepareLocal();
     } catch (e) {
-      debugPrint('Local notifications init failed: $e');
+      debugPrint('notifications in the open app will not show: $e');
     }
 
-    final settings = await _fcm.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    // With the app open, this app decides what is worth showing.
+    await _fcm.setForegroundNotificationPresentationOptions();
+    FirebaseMessaging.onMessage.listen(_arrivedInApp);
+    FirebaseMessaging.onMessageOpenedApp
+        .listen((message) => _taps.add(placeToOpen(message.data)));
+    _fcm.onTokenRefresh.listen(_remember);
 
-    await _fcm.setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    final opener = await _fcm.getInitialMessage();
+    if (opener != null) return placeToOpen(opener.data);
+    final launch = await _local.getNotificationAppLaunchDetails();
+    return launch != null && launch.didNotificationLaunchApp
+        ? launch.notificationResponse?.payload
+        : null;
+  }
 
+  Future<void> _prepareLocal() async {
+    await _local.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@drawable/ic_heart'),
+        // Firebase asks for permission below.
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: (tapped) =>
+          _taps.add(tapped.payload ?? 'home'),
+    );
+    final android = _local.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) {
+      for (final channel in NoticeChannel.values) {
+        await android.createNotificationChannel(channel.android);
+      }
+      // The one channel older versions put everything in.
+      await android.deleteNotificationChannel(channelId: 'zer0mi1es_channel');
+    }
+  }
+
+  /// Asks for permission, then lets this phone ring.
+  Future<void> register() async {
+    final settings = await _fcm.requestPermission();
     if (settings.authorizationStatus != AuthorizationStatus.authorized &&
         settings.authorizationStatus != AuthorizationStatus.provisional) {
-      debugPrint('User declined or has not accepted permission');
+      debugPrint('notifications are not allowed');
       return;
     }
-
     final token = await _fcm.getToken();
-    if (token != null) {
-      await _saveTokenToSupabase(token);
-    }
-    _fcm.onTokenRefresh.listen(_saveTokenToSupabase);
-
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      final notification = message.notification;
-      if (notification != null) {
-        _showLocalNotification(notification);
-      }
-    });
+    if (token != null) await _remember(token);
   }
 
-  Future<void> _showLocalNotification(RemoteNotification notification) async {
-    const androidDetails = AndroidNotificationDetails(
-      NotificationConstants.channelId,
-      NotificationConstants.channelName,
-      importance: Importance.max,
-      priority: Priority.high,
-    );
+  /// They are in the app now, where everything can be seen.
+  Future<void> clearAll() => _local.cancelAll();
 
-    await _localNotifications.show(
-      id: notification.hashCode,
-      title: notification.title,
-      body: notification.body,
-      notificationDetails: const NotificationDetails(android: androidDetails),
-    );
-  }
-
-  Future<void> _saveTokenToSupabase(String token) async {
-    final userId = _supabase.auth.currentUser?.id;
-    if (userId == null) return;
+  Future<void> _arrivedInApp(RemoteMessage message) async {
+    final notification = message.notification;
+    if (notification == null) return;
+    if (homeInFront() && homeShowsIt(message.data)) return;
+    final channel = NoticeChannel.of(notification.android?.channelId);
+    final tag = notification.android?.tag;
     try {
-      await _supabase.from('profiles').update({'fcm_token': token}).eq('id', userId);
+      await _local.show(
+        // Android's own ones use 0 with a tag, so a newer one replaces either.
+        id: tag == null ? message.hashCode & 0x7fffffff : 0,
+        title: notification.title,
+        body: notification.body,
+        payload: placeToOpen(message.data),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            channel.id,
+            channel.label,
+            channelDescription: channel.about,
+            importance: channel.importance,
+            priority: channel == NoticeChannel.quiet
+                ? Priority.low
+                : Priority.high,
+            tag: tag,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentSound: channel != NoticeChannel.quiet,
+          ),
+        ),
+      );
     } catch (e) {
-      debugPrint('Error saving FCM Token: $e');
+      debugPrint('notification not shown: $e');
+    }
+  }
+
+  Future<void> _remember(String token) async {
+    try {
+      await rememberThisDevice(_supabase, token);
+    } catch (e) {
+      debugPrint('this phone was not saved for notifications: $e');
     }
   }
 }

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/supabase/missing.dart';
 import '../../core/supabase/supabase_providers.dart';
 import '../../core/time/clock_provider.dart';
 import '../../core/utils/iso_date.dart';
@@ -46,20 +45,15 @@ class MeetingRepository {
 
   final SupabaseClient _client;
 
-  Future<List<Meeting>?> load(String coupleId) async {
-    try {
-      final rows = await _client
-          .from('meetings')
-          .select('id, met_on, last_day, '
-              'meeting_photos(user_id, storage_path, words)')
-          .eq('couple_id', coupleId)
-          .order('met_on', ascending: false);
-      final uid = _client.auth.currentUser?.id;
-      return [for (final row in rows) Meeting.fromRow(row, uid)];
-    } on PostgrestException catch (e) {
-      if (isMissing(e)) return null;
-      rethrow;
-    }
+  Future<List<Meeting>> load(String coupleId) async {
+    final rows = await _client
+        .from('meetings')
+        .select('id, met_on, last_day, '
+            'meeting_photos(user_id, storage_path, words)')
+        .eq('couple_id', coupleId)
+        .order('met_on', ascending: false);
+    final uid = _client.auth.currentUser?.id;
+    return [for (final row in rows) Meeting.fromRow(row, uid)];
   }
 
   /// Keeps your page. Whoever comes first also records the visit itself.

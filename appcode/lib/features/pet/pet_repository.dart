@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/supabase/missing.dart';
 import '../../core/supabase/supabase_providers.dart';
 import '../../core/time/clock_provider.dart';
 import '../couple/data/supabase_couple_repository.dart';
@@ -22,7 +21,7 @@ class PetHome {
   /// Null until they pick one.
   final Pet? pet;
 
-  /// False when this database cannot keep a pet yet.
+  /// False until there is a partner to share one with.
   final bool ready;
 }
 
@@ -55,14 +54,8 @@ class PetRepository {
 
   final SupabaseClient _client;
 
-  Future<PetHome> load() async {
-    try {
-      return PetHome(pet: Pet.fromJson(await _client.rpc('couple_pet')));
-    } on PostgrestException catch (e) {
-      if (isMissing(e)) return const PetHome(ready: false);
-      rethrow;
-    }
-  }
+  Future<PetHome> load() async =>
+      PetHome(pet: Pet.fromJson(await _client.rpc('couple_pet')));
 
   /// If the partner picked at the same moment, theirs stays.
   Future<void> bringHome(String coupleId, PetKind kind, String name) =>

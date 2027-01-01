@@ -47,10 +47,7 @@ class SupabasePhotoRepository implements PhotoRepository {
       'comment': comment,
     }, onConflict: 'couple_id, user_id, date');
 
-    await _push.notify(table: 'daily_photos', record: {
-      'couple_id': coupleId,
-      'user_id': uid,
-    });
+    await _push.notify('daily_photos');
   }
 
   @override
@@ -100,5 +97,6 @@ class SupabasePhotoRepository implements PhotoRepository {
     if (updates.isEmpty) return;
 
     await _client.from('daily_photos').update(updates).eq('id', photoId);
+    await _push.notify('photo_reactions');
   }
 }

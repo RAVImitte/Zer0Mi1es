@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/supabase/missing.dart';
 import '../../core/supabase/supabase_providers.dart';
 import '../../core/time/clock_provider.dart';
 import '../../core/utils/iso_date.dart';
@@ -49,18 +48,13 @@ class SpecialDateRepository {
 
   final SupabaseClient _client;
 
-  Future<List<SpecialDate>?> load(String coupleId) async {
-    try {
-      final rows = await _client
-          .from('special_dates')
-          .select('id, kind, person_id, title, day')
-          .eq('couple_id', coupleId);
-      final uid = _client.auth.currentUser?.id;
-      return [for (final row in rows) SpecialDate.fromRow(row, uid)];
-    } on PostgrestException catch (e) {
-      if (isMissing(e)) return null;
-      rethrow;
-    }
+  Future<List<SpecialDate>> load(String coupleId) async {
+    final rows = await _client
+        .from('special_dates')
+        .select('id, kind, person_id, title, day')
+        .eq('couple_id', coupleId);
+    final uid = _client.auth.currentUser?.id;
+    return [for (final row in rows) SpecialDate.fromRow(row, uid)];
   }
 
   Future<void> add(

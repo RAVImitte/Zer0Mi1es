@@ -43,7 +43,6 @@ abstract final class AppIcons {
   static IconData get brush => PhosphorIconsRegular.paintBrush;
   static IconData get eye => PhosphorIconsRegular.eye;
   static IconData get eyeSlash => PhosphorIconsRegular.eyeSlash;
-  static IconData get warning => PhosphorIconsRegular.warningCircle;
   static IconData get wifiSlash => PhosphorIconsRegular.wifiSlash;
   static IconData get hourglass => PhosphorIconsRegular.hourglass;
   static IconData get bell => PhosphorIconsRegular.bell;
