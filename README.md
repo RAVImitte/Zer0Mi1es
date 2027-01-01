@@ -11,54 +11,17 @@ Long-distance relationships can be challenging, but **Zero Miles** bridges the g
 
 Say goodbye to feeling disconnected and hello to meaningful daily interactions.
 
-## ✨ Core Features (V1)
+## ✨ What's inside
 
-### 🔗 Secure Couple Pairing
-Your private sanctuary. Securely link your account with your partner using a unique, time-sensitive pairing token. Once paired, the app becomes a dedicated space just for the two of you.
-<br>
-*(📸 Add screenshot/GIF here showing the pairing token screen)*
+- **Home:** the two of you side by side, with your moods, outfits and each other's time of day.
+- **Kisses, hugs and sorries:** play out between your two figures. Hold hands by touching the screen together.
+- **Notes, voice notes and promises:** kept in a box you both can go back to.
+- **Daily cards:** a question, a photo and an outfit. You see your partner's answer and photo once yours is in.
+- **Us:** days together, the next visit, "We met" memories, special dates, hours when you are both free, and a pet that grows with you.
+- **Android widget:** see your partner and send a kiss without opening the app.
+- **Private:** only the two of you can read anything.
 
-### 📝 Daily Connection Questions
-Spark meaningful conversations every single day. The app generates a daily thought-provoking question for both of you. Answer the prompt to unlock and view your partner's response, keeping the conversation fresh and engaging.
-<br>
-*(📸 Add screenshot/GIF here showing the daily question screen)*
-
-### 📸 Daily Photo & Outfit Sharing
-Visually bridge the distance. Share your Outfit of the Day (OOTD) or a candid daily photo. To keep things fair and exciting, you can only see your partner's photo after you've uploaded yours!
-<br>
-*(📸 Add screenshot/GIF here showing the photo/outfit sharing feature)*
-
-### 💧 Love Drops & Mood Sharing
-Quick gestures (Kiss 💋, Hug 🤗, Heart 💖, Sorry 🥺) and a shared mood so they know how you feel.
-<br>
-*(📸 Add screenshot/GIF here showing the mood selector or love drop)*
-
-### 🔔 Real-Time Connection Signals
-Text / call / video pings plus Good Night / Good Morning, with a push to their phone.
-
----
-
-## ✨ V3 (shipped 2026-09-08)
-
-App version **3.0.0+3**. Sanctuary Home from `UI-experiment` on `main`:
-
-- **Living windows** and time-of-day scene photos on Home
-- **Home dock**, love-note cloud (8h), stacked voice log
-- **Larger overlapping puppets**; pairing leaves Waiting when the couple forms
-- **Note** love drop with emoji (`30_love_drop_note.sql`)
-
-See [docs/releases/V3.md](docs/releases/V3.md).
-
-## ✨ V2 (shipped 2026-09-05 – 2026-09-06)
-
-App version **2.0.0+2**. Last 72 hours on `main` before V3:
-
-- **Couple scene** — both of you on Home as layered person puppets; Love Drops fly between seats; sleep persists
-- **Talk banner** — one line (“Gwen wants to call” + Okay + ⋯); replies expire (Okay 15m / In a bit 1h / Not now 2h / Tonight → 6am)
-- **Moods** — 2-column sheet; **Angry** replaces Overwhelmed (stomp + 💢)
-- **Android widget** — name, mood, scene, avatar snapshot (no talk/kisses)
-- **Voice drops** and a **shared canvas** (strokes survive offline)
-- **Sanctuary lighting** on Home (dawn / day / dusk / night)
+Older versions: [V2](docs/releases/V2.md) and [V3](docs/releases/V3.md).
 
 ---
 

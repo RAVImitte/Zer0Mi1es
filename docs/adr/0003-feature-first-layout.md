@@ -12,7 +12,7 @@ The app has many domains (auth, couple, home, daily rituals, presence). A layer-
 
 Organize under `appcode/lib/features/{name}/` with `data/`, `domain/`, `presentation/` **inside each feature**. Shared code lives in `appcode/lib/core/` (theme, routing, supabase providers, talk expiry).
 
-Current features: `auth`, `avatar`, `canvas`, `connection`, `couple`, `daily_photo`, `daily_question`, `home`, `notifications`, `outfit`, `voice_drop`.
+The current features are listed in [the architecture guide](../guides/architecture.md).
 
 ## Consequences
 

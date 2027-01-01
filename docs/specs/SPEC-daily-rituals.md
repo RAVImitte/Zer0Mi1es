@@ -14,7 +14,7 @@ Each day the couple shares one question, one photo, and outfit colors, with give
 
 ## Requirements
 
-1. **Question row**: `generate_daily_questions()` (cron) inserts today’s `daily_connections` if missing. Even `days_elapsed` → bear is `creator_id`, else bunny. Join seeds the first question with the **token creator** as creator. Statuses: waitingForCron, readyToAnswer, waitingForPartner, revealed.
+1. **Question row**: `generate_daily_questions()` (hourly cron, migration 35) inserts today’s `daily_connections` if missing. Even `days_elapsed` → bear is `creator_id`, else bunny. Join seeds the first question with the **token creator** as creator. Statuses: waitingForCron, readyToAnswer, waitingForPartner, revealed.
    - Acceptance: Partner answer text is not shown until both have answered (`has_user_answered` RLS)
 
 2. **Guess**: App submits `guess` on answers. **In-repo migrations do not ADD COLUMN `guess`** — treat as a schema gap vs client; reveal still requires both answers.

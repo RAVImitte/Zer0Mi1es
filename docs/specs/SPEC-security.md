@@ -10,7 +10,7 @@ All couple data is readable only by the two paired users. No social graph.
 
 ## Background
 
-RLS on `love_drops`, `moods`, `connection_signals`, `daily_*`, `voice_drops`, `canvases`, `pairing_tokens`. Storage policies on photo and voice buckets. Push Edge Function is invoked by the authenticated client (`PushDispatcher`) with table+record; JWT required after `ea863d7`.
+RLS on `love_drops`, `moods`, `connection_signals`, `daily_*`, `voice_drops`, `canvases`, `pairing_tokens`. Storage policies on photo and voice buckets. The push Edge Function accepts only a signed-in caller, and looks up the rest itself ([ADR 0015](../adr/0015-notifications-the-server-decides.md)).
 
 ## Requirements
 
@@ -29,8 +29,11 @@ RLS on `love_drops`, `moods`, `connection_signals`, `daily_*`, `voice_drops`, `c
 5. **Secrets**: Supabase URL/anon key via dart-define / `.env`; `.env` gitignored.
    - Acceptance: No service-role key in the Flutter app
 
-6. **Push**: `functions.invoke('push-notification')` with user JWT. No animation-cache side channel (`partnerAnimationTable` removed).
-   - Acceptance: Push still delivers; no SharedPreferences animation table writes
+6. **Push**: The sender comes from the sign-in, and the receiver and the words from the database. The request holds no private text, and the logs hold no names, words or device tokens.
+   - Acceptance: Without a valid user token the function answers 401 and looks nothing up; a title, text or receiver in the request changes nothing
+
+7. **Server-only functions**: `claim_push`, `claim_reminders`, `due_reminders`, `send_due_reminders`, `drop_dead_devices`, `generate_daily_questions` and `tidy_notifications` cannot be called by `anon` or `authenticated`.
+   - Acceptance: Calling one through the API is refused
 
 ## Boundaries
 
